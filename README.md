@@ -104,4 +104,8 @@ src/
 supabase/migrations/   SQL schema, RLS, functions, views, seed, storage
 ```
 
-See `ARCHITECTURE.md` for the data model and design decisions.
+## More docs
+
+- `ARCHITECTURE.md` — data model, RBAC, and design decisions.
+- `DEPLOYMENT.md` — Supabase + Vercel + GitHub go-live steps and gotchas.
+- `TESTING.md` — full manual test checklist.
