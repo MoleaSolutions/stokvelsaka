@@ -18,4 +18,4 @@ insert into public.club_event_types (club_id, name, icon, color, is_default) val
   (null, 'Meeting',  'calendar',   '#0ea5e9', true),
   (null, 'Payout',   'banknote',   '#10b981', true),
   (null, 'Year-end', 'sparkles',   '#eab308', true)
-on conflict do nothing;
+on conflict (name) where club_id is null do nothing;

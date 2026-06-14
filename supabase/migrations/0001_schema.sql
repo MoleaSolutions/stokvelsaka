@@ -4,6 +4,7 @@
 -- contributions, penalties, events and operations.
 -- Design goal: minimum tables, elegant multi-tenant architecture.
 -- Tenant boundary = club_id on every domain table.
+-- Idempotent: safe to re-run (manual SQL editor + Supabase migrations).
 -- ════════════════════════════════════════════════════════════════
 
 create extension if not exists pgcrypto;
@@ -19,7 +20,7 @@ $$;
 
 -- ── member_roles (RBAC lookup) ─────────────────────────────────
 -- Access roles that drive row-level security. Kept tiny on purpose.
-create table public.member_roles (
+create table if not exists public.member_roles (
   id          text primary key,           -- 'member' | 'admin'
   label       text not null,
   description text,
@@ -27,7 +28,7 @@ create table public.member_roles (
 );
 
 -- ── clubs (the tenant) ─────────────────────────────────────────
-create table public.clubs (
+create table if not exists public.clubs (
   id                  uuid primary key default gen_random_uuid(),
   name                text not null,
   slug                text unique,
@@ -49,11 +50,11 @@ create table public.clubs (
   created_at          timestamptz not null default now(),
   updated_at          timestamptz not null default now()
 );
-create trigger trg_clubs_updated before update on public.clubs
+create or replace trigger trg_clubs_updated before update on public.clubs
   for each row execute function public.set_updated_at();
 
 -- ── members (membership = auth user linked to a club + access role) ──
-create table public.members (
+create table if not exists public.members (
   id            uuid primary key default gen_random_uuid(),
   club_id       uuid not null references public.clubs(id) on delete cascade,
   auth_user_id  uuid references auth.users(id) on delete set null, -- null until invite accepted
@@ -73,14 +74,14 @@ create table public.members (
   updated_at    timestamptz not null default now(),
   unique (club_id, auth_user_id)
 );
-create index idx_members_club   on public.members(club_id);
-create index idx_members_user   on public.members(auth_user_id);
-create index idx_members_email  on public.members(lower(email));
-create trigger trg_members_updated before update on public.members
+create index if not exists idx_members_club   on public.members(club_id);
+create index if not exists idx_members_user   on public.members(auth_user_id);
+create index if not exists idx_members_email  on public.members(lower(email));
+create or replace trigger trg_members_updated before update on public.members
   for each row execute function public.set_updated_at();
 
 -- ── member_beneficiaries ───────────────────────────────────────
-create table public.member_beneficiaries (
+create table if not exists public.member_beneficiaries (
   id              uuid primary key default gen_random_uuid(),
   club_id         uuid not null references public.clubs(id) on delete cascade, -- denormalised for RLS
   member_id       uuid not null references public.members(id) on delete cascade,
@@ -91,11 +92,11 @@ create table public.member_beneficiaries (
   additional_info text,
   created_at      timestamptz not null default now()
 );
-create index idx_beneficiaries_member on public.member_beneficiaries(member_id);
-create index idx_beneficiaries_club   on public.member_beneficiaries(club_id);
+create index if not exists idx_beneficiaries_member on public.member_beneficiaries(member_id);
+create index if not exists idx_beneficiaries_club   on public.member_beneficiaries(club_id);
 
 -- ── club_goals (drives contributions + penalties) ──────────────
-create table public.club_goals (
+create table if not exists public.club_goals (
   id                    uuid primary key default gen_random_uuid(),
   club_id               uuid not null references public.clubs(id) on delete cascade,
   name                  text not null,
@@ -118,12 +119,12 @@ create table public.club_goals (
   created_at            timestamptz not null default now(),
   updated_at            timestamptz not null default now()
 );
-create index idx_goals_club on public.club_goals(club_id);
-create trigger trg_goals_updated before update on public.club_goals
+create index if not exists idx_goals_club on public.club_goals(club_id);
+create or replace trigger trg_goals_updated before update on public.club_goals
   for each row execute function public.set_updated_at();
 
 -- ── club_contributions (per member, per goal, per period) ──────
-create table public.club_contributions (
+create table if not exists public.club_contributions (
   id             uuid primary key default gen_random_uuid(),
   club_id        uuid not null references public.clubs(id) on delete cascade,
   goal_id        uuid not null references public.club_goals(id) on delete cascade,
@@ -146,15 +147,15 @@ create table public.club_contributions (
   updated_at     timestamptz not null default now(),
   unique (goal_id, member_id, period_label)
 );
-create index idx_contrib_club   on public.club_contributions(club_id);
-create index idx_contrib_member on public.club_contributions(member_id);
-create index idx_contrib_goal   on public.club_contributions(goal_id);
-create index idx_contrib_status on public.club_contributions(status);
-create trigger trg_contrib_updated before update on public.club_contributions
+create index if not exists idx_contrib_club   on public.club_contributions(club_id);
+create index if not exists idx_contrib_member on public.club_contributions(member_id);
+create index if not exists idx_contrib_goal   on public.club_contributions(goal_id);
+create index if not exists idx_contrib_status on public.club_contributions(status);
+create or replace trigger trg_contrib_updated before update on public.club_contributions
   for each row execute function public.set_updated_at();
 
 -- ── club_penalties (recorded separately from contributions) ────
-create table public.club_penalties (
+create table if not exists public.club_penalties (
   id              uuid primary key default gen_random_uuid(),
   club_id         uuid not null references public.clubs(id) on delete cascade,
   member_id       uuid not null references public.members(id) on delete cascade,
@@ -170,11 +171,11 @@ create table public.club_penalties (
   -- one auto-penalty per contribution
   unique (contribution_id)
 );
-create index idx_penalty_club   on public.club_penalties(club_id);
-create index idx_penalty_member on public.club_penalties(member_id);
+create index if not exists idx_penalty_club   on public.club_penalties(club_id);
+create index if not exists idx_penalty_member on public.club_penalties(member_id);
 
 -- ── club_deductions (record-keeping only; real money moves outside app) ──
-create table public.club_deductions (
+create table if not exists public.club_deductions (
   id            uuid primary key default gen_random_uuid(),
   club_id       uuid not null references public.clubs(id) on delete cascade,
   member_id     uuid references public.members(id) on delete set null, -- null = club-level
@@ -186,10 +187,10 @@ create table public.club_deductions (
   notes         text,
   created_at    timestamptz not null default now()
 );
-create index idx_deduction_club on public.club_deductions(club_id);
+create index if not exists idx_deduction_club on public.club_deductions(club_id);
 
 -- ── club_event_types (global defaults + per-club custom) ───────
-create table public.club_event_types (
+create table if not exists public.club_event_types (
   id          uuid primary key default gen_random_uuid(),
   club_id     uuid references public.clubs(id) on delete cascade, -- null = global default
   name        text not null,
@@ -197,10 +198,13 @@ create table public.club_event_types (
   color       text,
   is_default  boolean not null default false
 );
-create index idx_event_types_club on public.club_event_types(club_id);
+create index if not exists idx_event_types_club on public.club_event_types(club_id);
+-- unique global default names so the seed in 0005 stays idempotent
+create unique index if not exists uq_event_types_default_name
+  on public.club_event_types(name) where club_id is null;
 
 -- ── club_events ────────────────────────────────────────────────
-create table public.club_events (
+create table if not exists public.club_events (
   id                   uuid primary key default gen_random_uuid(),
   club_id              uuid not null references public.clubs(id) on delete cascade,
   event_type_id        uuid references public.club_event_types(id) on delete set null,
@@ -219,12 +223,12 @@ create table public.club_events (
   created_at           timestamptz not null default now(),
   updated_at           timestamptz not null default now()
 );
-create index idx_events_club on public.club_events(club_id);
-create trigger trg_events_updated before update on public.club_events
+create index if not exists idx_events_club on public.club_events(club_id);
+create or replace trigger trg_events_updated before update on public.club_events
   for each row execute function public.set_updated_at();
 
 -- ── club_operations (meetings: agenda, attendance, minutes) ────
-create table public.club_operations (
+create table if not exists public.club_operations (
   id               uuid primary key default gen_random_uuid(),
   club_id          uuid not null references public.clubs(id) on delete cascade,
   title            text not null default 'Club meeting',
@@ -239,6 +243,6 @@ create table public.club_operations (
   created_at       timestamptz not null default now(),
   updated_at       timestamptz not null default now()
 );
-create index idx_operations_club on public.club_operations(club_id);
-create trigger trg_operations_updated before update on public.club_operations
+create index if not exists idx_operations_club on public.club_operations(club_id);
+create or replace trigger trg_operations_updated before update on public.club_operations
   for each row execute function public.set_updated_at();

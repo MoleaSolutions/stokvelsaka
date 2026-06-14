@@ -12,6 +12,12 @@ values (
 )
 on conflict (id) do nothing;
 
+-- Policies are dropped first so this file is safe to re-run.
+drop policy if exists pops_read   on storage.objects;
+drop policy if exists pops_insert on storage.objects;
+drop policy if exists pops_update on storage.objects;
+drop policy if exists pops_delete on storage.objects;
+
 -- Read: any active member of the owning club
 create policy pops_read on storage.objects for select to authenticated
 using (
