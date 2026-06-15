@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Logo } from '../components/ui';
 import { ThemeButton } from '../components/ThemeToggle';
+import Footer from '../components/Footer';
 import { ArrowRight } from 'lucide-react';
 
 //const CAPABILITIES = ['Members', 'Goals', 'Contributions', 'Penalties', 'Events', 'Meetings'];
-const ROTATING = ['organised', 'accountable', 'transparent', 'full of actionable insights','sustainable'];
+const ROTATING = ['organised', 'accountable', 'transparent', 'data driven','sustainable'];
 
 /** Cycles through words with a redrawn underline on each change (mutarone-style). */
 function RotatingText({ words }: { words: string[] }) {
@@ -67,11 +68,7 @@ export default function Landing() {
         </div>
       </header>
 
-      <footer className="max-w-5xl w-full mx-auto px-6 py-8 border-t border-gray-100 dark:border-gray-800 text-center text-xs text-gray-400">
-        <Link to="/pricing" className="hover:text-brand-600">Pricing</Link>
-        <span className="mx-2">·</span>
-        © {new Date().getFullYear()} Stokvelsaka
-      </footer>
+      <Footer />
     </div>
   );
 }

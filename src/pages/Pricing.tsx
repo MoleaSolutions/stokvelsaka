@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Logo } from '../components/ui';
 import { ThemeButton } from '../components/ThemeToggle';
+import Footer from '../components/Footer';
 import { PRICING_TIERS, formatRand } from '../lib/pricing';
 import { Check, Sparkles, ArrowRight } from 'lucide-react';
 
@@ -53,11 +54,7 @@ export default function Pricing() {
         <p className="text-center text-xs text-gray-400 mt-6">Pricing scales automatically with your active membership — no manual upgrades needed.</p>
       </section>
 
-      <footer className="max-w-5xl w-full mx-auto px-6 py-8 border-t border-gray-100 dark:border-gray-800 text-center text-xs text-gray-400">
-        <Link to="/" className="hover:text-brand-600">← Back to home</Link>
-        <span className="mx-2">·</span>
-        © {new Date().getFullYear()} Stokvelsaka
-      </footer>
+      <Footer />
     </div>
   );
 }
