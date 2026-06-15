@@ -4,6 +4,7 @@ import {
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabaseClient';
 import { getMyMemberships } from '../lib/clubs';
+import { setActiveCurrency } from '../lib/pricing';
 import type { Membership, AccessRole } from '../lib/types';
 
 const ACTIVE_CLUB_KEY = 'stokvelsaka.activeClubId';
@@ -15,7 +16,10 @@ interface AuthState {
   memberships: Membership[];
   activeMembership: Membership | null;
   role: AccessRole | null;
-  isAdmin: boolean;
+  isAdmin: boolean;          // effective: admin AND not previewing as member
+  isClubAdmin: boolean;      // the member's actual access role for this club
+  viewAsMember: boolean;
+  setViewAsMember: (v: boolean) => void;
   setActiveClub: (clubId: string) => void;
   refreshMemberships: () => Promise<Membership[]>;
   signOut: () => Promise<void>;
@@ -30,6 +34,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [activeClubId, setActiveClubId] = useState<string | null>(
     () => localStorage.getItem(ACTIVE_CLUB_KEY)
   );
+  const [viewAsMember, setViewAsMember] = useState(false);
 
   const loadMemberships = useCallback(async () => {
     const ms = await getMyMemberships();
@@ -53,6 +58,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_e, s) => {
       setSession(s);
       if (s) {
+        // Keep the loading screen up until memberships resolve, otherwise the
+        // router briefly sees session + empty memberships and flashes /setup.
+        setLoading(true);
         await loadMemberships();
       } else {
         setMemberships([]);
@@ -67,6 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const setActiveClub = useCallback((clubId: string) => {
     localStorage.setItem(ACTIVE_CLUB_KEY, clubId);
     setActiveClubId(clubId);
+    setViewAsMember(false); // role may differ in the new club
   }, []);
 
   const signOut = useCallback(async () => {
@@ -77,6 +86,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const activeMembership =
     memberships.find((m) => m.club_id === activeClubId) ?? memberships[0] ?? null;
 
+  // Keep the app-wide money formatter aligned with the active club's currency.
+  setActiveCurrency(activeMembership?.club?.default_currency);
+
+  const isClubAdmin = activeMembership?.role === 'admin';
+
   const value: AuthState = {
     session,
     user: session?.user ?? null,
@@ -84,7 +98,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     memberships,
     activeMembership,
     role: activeMembership?.role ?? null,
-    isAdmin: activeMembership?.role === 'admin',
+    isAdmin: isClubAdmin && !viewAsMember,
+    isClubAdmin,
+    viewAsMember,
+    setViewAsMember,
     setActiveClub,
     refreshMemberships: loadMemberships,
     signOut,

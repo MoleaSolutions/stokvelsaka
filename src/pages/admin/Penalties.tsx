@@ -17,11 +17,12 @@ export default function Penalties() {
     return { penalties, members };
   }, [clubId]);
   const [show, setShow] = useState(false);
+  const [waiving, setWaiving] = useState<Penalty | null>(null);
 
   const memberMap = useMemo(() => new Map((data?.members ?? []).map((m) => [m.id, m])), [data]);
 
-  const resolve = async (p: Penalty, status: 'paid' | 'waived') => {
-    try { await updatePenalty(p.id, { status, resolved_date: todayISO() }); toast.success(`Marked ${status}`); reload(); }
+  const markPaid = async (p: Penalty) => {
+    try { await updatePenalty(p.id, { status: 'paid', resolved_date: todayISO() }); toast.success('Marked paid'); reload(); }
     catch (e: any) { toast.error(e.message); }
   };
 
@@ -50,15 +51,18 @@ export default function Penalties() {
                   {(data?.penalties ?? []).map((p) => (
                     <tr key={p.id} className="hover:bg-surface-raised dark:hover:bg-gray-800/50">
                       <td className="table-td font-medium">{memberName(memberMap.get(p.member_id))}</td>
-                      <td className="table-td text-xs">{p.reason}</td>
+                      <td className="table-td text-xs">
+                        {p.reason}
+                        {p.status === 'waived' && p.notes && <div className="text-2xs text-gray-400 mt-0.5">Waived: {p.notes}</div>}
+                      </td>
                       <td className="table-td text-xs">{formatDate(p.incurred_date)}</td>
                       <td className="table-td text-right">{formatZAR(p.amount)}</td>
                       <td className="table-td"><StatusBadge status={p.status} /></td>
                       <td className="table-td">
                         {p.status === 'outstanding' && (
                           <div className="flex items-center justify-end gap-1">
-                            <button className="btn btn-sm btn-ghost text-emerald-600" title="Mark paid" onClick={() => resolve(p, 'paid')}><Check className="w-4 h-4" /></button>
-                            <button className="btn btn-sm btn-ghost text-gray-400" title="Waive" onClick={() => resolve(p, 'waived')}><Ban className="w-4 h-4" /></button>
+                            <button className="btn btn-sm btn-ghost text-emerald-600" title="Mark paid" onClick={() => markPaid(p)}><Check className="w-4 h-4" /></button>
+                            <button className="btn btn-sm btn-ghost text-gray-400" title="Waive with reason" onClick={() => setWaiving(p)}><Ban className="w-4 h-4" /></button>
                           </div>
                         )}
                       </td>
@@ -71,7 +75,33 @@ export default function Penalties() {
         )}
 
       {show && <PenaltyForm clubId={clubId} members={data?.members ?? []} onClose={() => setShow(false)} onSaved={() => { setShow(false); reload(); }} />}
+      {waiving && <WaiveModal penalty={waiving} onClose={() => setWaiving(null)} onSaved={() => { setWaiving(null); reload(); }} />}
     </>
+  );
+}
+
+function WaiveModal({ penalty, onClose, onSaved }: { penalty: Penalty; onClose: () => void; onSaved: () => void }) {
+  const toast = useToast();
+  const [reason, setReason] = useState('');
+  const [saving, setSaving] = useState(false);
+  const save = async () => {
+    if (!reason.trim()) { toast.error('A reason is required to waive a penalty'); return; }
+    setSaving(true);
+    try {
+      await updatePenalty(penalty.id, { status: 'waived', resolved_date: todayISO(), notes: reason.trim() });
+      toast.success('Penalty waived'); onSaved();
+    } catch (e: any) { toast.error(e.message); setSaving(false); }
+  };
+  return (
+    <Modal open onClose={onClose} title="Waive penalty">
+      <p className="text-sm text-gray-500 mb-3">Waiving {formatZAR(penalty.amount)}. Record why — this is kept on the penalty for the audit trail.</p>
+      <label className="label">Reason *</label>
+      <textarea className="input min-h-[80px]" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Approved hardship / extension granted" autoFocus />
+      <div className="flex justify-end gap-2 mt-5">
+        <button className="btn btn-md btn-secondary" onClick={onClose}>Cancel</button>
+        <button className="btn btn-md btn-primary" onClick={save} disabled={saving}>{saving ? <Spinner className="w-4 h-4" /> : null}Waive</button>
+      </div>
+    </Modal>
   );
 }
 

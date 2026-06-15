@@ -4,11 +4,14 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { useAsync } from '../../hooks/useAsync';
 import { PageHeader, Modal, Spinner, EmptyState, StatusBadge } from '../../components/ui';
+import { DataTable, type Column } from '../../components/DataTable';
+import { Field, FieldGrid, Select, FormActions } from '../../components/Form';
 import {
-  listMembers, createMember, updateMember, deleteMember,
+  listMembers, createMember, updateMember, deleteMember, sendMemberInvite,
   listBeneficiaries, upsertBeneficiary, deleteBeneficiary,
 } from '../../lib/api';
 import { memberName } from '../../lib/format';
+import { RELATIONSHIPS } from '../../lib/constants';
 import type { Member, Beneficiary } from '../../lib/types';
 
 const SOCIETY_ROLES = ['Chairperson', 'Treasurer', 'Secretary', 'Deputy', 'Member'];
@@ -36,6 +39,23 @@ export default function Members() {
     catch (e: any) { toast.error(e.message); }
   };
 
+  const columns: Column<Member>[] = [
+    { header: 'Name', cell: (m) => <span className="font-medium text-gray-900 dark:text-gray-100">{memberName(m)}</span> },
+    { header: 'Society role', cell: (m) => m.society_role ?? '—' },
+    { header: 'Access', cell: (m) => <span className={`badge ${m.role === 'admin' ? 'badge-brand' : 'badge-gray'}`}>{m.role}</span> },
+    { header: 'Contact', className: 'text-xs', cell: (m) => <>{m.email ?? '—'}<br />{m.phone ?? ''}</> },
+    { header: 'Status', cell: (m) => <StatusBadge status={m.status} /> },
+    {
+      header: 'Actions', align: 'right', cell: (m) => (
+        <div className="flex items-center justify-end gap-1">
+          <button className="btn btn-sm btn-ghost" title="Beneficiaries" onClick={() => setBenFor(m)}><HeartHandshake className="w-4 h-4" /></button>
+          <button className="btn btn-sm btn-ghost" onClick={() => openEdit(m)}><Pencil className="w-4 h-4" /></button>
+          <button className="btn btn-sm btn-ghost text-red-500" onClick={() => remove(m)}><Trash2 className="w-4 h-4" /></button>
+        </div>
+      ),
+    },
+  ];
+
   return (
     <>
       <PageHeader title="Members" subtitle="Manage who's in the stokvel and their access"
@@ -47,41 +67,15 @@ export default function Members() {
       </div>
 
       {loading ? <div className="flex justify-center py-16"><Spinner className="w-7 h-7" /></div>
-        : filtered.length === 0 ? (
-          <EmptyState icon={<Users className="w-6 h-6" />} title="No members yet"
-            hint="Add members to start tracking contributions." action={<button className="btn btn-md btn-primary" onClick={openNew}><UserPlus className="w-4 h-4" /> Add member</button>} />
-        ) : (
-          <div className="card overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead className="bg-surface-sunken dark:bg-gray-900 border-b border-gray-100 dark:border-gray-700">
-                  <tr>
-                    <th className="table-th">Name</th><th className="table-th">Society role</th>
-                    <th className="table-th">Access</th><th className="table-th">Contact</th>
-                    <th className="table-th">Status</th><th className="table-th text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-50 dark:divide-gray-700/50">
-                  {filtered.map((m) => (
-                    <tr key={m.id} className="hover:bg-surface-raised dark:hover:bg-gray-800/50">
-                      <td className="table-td font-medium text-gray-900 dark:text-gray-100">{memberName(m)}</td>
-                      <td className="table-td">{m.society_role ?? '—'}</td>
-                      <td className="table-td"><span className={`badge ${m.role === 'admin' ? 'badge-brand' : 'badge-gray'}`}>{m.role}</span></td>
-                      <td className="table-td text-xs">{m.email ?? '—'}<br />{m.phone ?? ''}</td>
-                      <td className="table-td"><StatusBadge status={m.status} /></td>
-                      <td className="table-td">
-                        <div className="flex items-center justify-end gap-1">
-                          <button className="btn btn-sm btn-ghost" title="Beneficiaries" onClick={() => setBenFor(m)}><HeartHandshake className="w-4 h-4" /></button>
-                          <button className="btn btn-sm btn-ghost" onClick={() => openEdit(m)}><Pencil className="w-4 h-4" /></button>
-                          <button className="btn btn-sm btn-ghost text-red-500" onClick={() => remove(m)}><Trash2 className="w-4 h-4" /></button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+        : (
+          <DataTable
+            rows={filtered}
+            columns={columns}
+            rowKey={(m) => m.id}
+            pageSize={12}
+            empty={<EmptyState icon={<Users className="w-6 h-6" />} title="No members yet"
+              hint="Add members to start tracking contributions." action={<button className="btn btn-md btn-primary" onClick={openNew}><UserPlus className="w-4 h-4" /> Add member</button>} />}
+          />
         )}
 
       {showForm && (
@@ -101,8 +95,9 @@ function MemberForm({ clubId, member, onClose, onSaved }: {
     first_name: member?.first_name ?? '', last_name: member?.last_name ?? '',
     email: member?.email ?? '', phone: member?.phone ?? '', id_number: member?.id_number ?? '',
     role: member?.role ?? 'member', society_role: member?.society_role ?? 'Member',
-    status: member?.status ?? 'active',
+    status: member?.status ?? (member ? 'active' : 'invited'),
   });
+  const [sendInvite, setSendInvite] = useState(!member); // default on for new members
   const [saving, setSaving] = useState(false);
   const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -110,44 +105,62 @@ function MemberForm({ clubId, member, onClose, onSaved }: {
     if (!form.first_name.trim()) { toast.error('First name is required'); return; }
     setSaving(true);
     try {
-      if (member) await updateMember(member.id, form as any);
-      else await createMember({ club_id: clubId, ...form } as any);
-      toast.success(member ? 'Member updated' : 'Member added');
+      if (member) {
+        await updateMember(member.id, form as any);
+        toast.success('Member updated');
+      } else {
+        await createMember({ club_id: clubId, ...form } as any);
+        if (sendInvite && form.email.trim()) {
+          const res = await sendMemberInvite(form.email.trim(), clubId);
+          res.ok ? toast.success('Member added · verification link sent')
+                 : toast.info(`Member added · ${res.message}`);
+        } else {
+          toast.success('Member added');
+        }
+      }
       onSaved();
     } catch (e: any) { toast.error(e.message); setSaving(false); }
   };
 
   return (
     <Modal open onClose={onClose} title={member ? 'Edit member' : 'Add member'} wide>
-      <div className="grid sm:grid-cols-2 gap-3">
-        <div><label className="label">First name *</label><input className="input" value={form.first_name} onChange={(e) => set('first_name', e.target.value)} /></div>
-        <div><label className="label">Last name</label><input className="input" value={form.last_name} onChange={(e) => set('last_name', e.target.value)} /></div>
-        <div><label className="label">Email</label><input className="input" type="email" value={form.email} onChange={(e) => set('email', e.target.value)} /></div>
-        <div><label className="label">Phone</label><input className="input" value={form.phone} onChange={(e) => set('phone', e.target.value)} /></div>
-        <div><label className="label">ID number</label><input className="input" value={form.id_number} onChange={(e) => set('id_number', e.target.value)} /></div>
-        <div><label className="label">Society role</label>
-          <select className="input" value={form.society_role} onChange={(e) => set('society_role', e.target.value)}>
+      <FieldGrid cols={2}>
+        <Field label="First name" required><input className="input" value={form.first_name} onChange={(e) => set('first_name', e.target.value)} /></Field>
+        <Field label="Last name"><input className="input" value={form.last_name} onChange={(e) => set('last_name', e.target.value)} /></Field>
+        <Field label="Email" hint={!member ? 'Used for the verification/invite link' : undefined}><input className="input" type="email" value={form.email} onChange={(e) => set('email', e.target.value)} /></Field>
+        <Field label="Phone"><input className="input" value={form.phone} onChange={(e) => set('phone', e.target.value)} /></Field>
+        <Field label="ID number" full><input className="input" value={form.id_number} onChange={(e) => set('id_number', e.target.value)} /></Field>
+        <Field label="Society role">
+          <Select value={form.society_role} onChange={(v) => set('society_role', v)}>
             {SOCIETY_ROLES.map((r) => <option key={r}>{r}</option>)}
-          </select>
-        </div>
-        <div><label className="label">Access role</label>
-          <select className="input" value={form.role} onChange={(e) => set('role', e.target.value)}>
+          </Select>
+        </Field>
+        <Field label="Access role">
+          <Select value={form.role} onChange={(v) => set('role', v)}>
             <option value="member">Member</option><option value="admin">Administration</option>
-          </select>
-        </div>
-        <div><label className="label">Status</label>
-          <select className="input" value={form.status} onChange={(e) => set('status', e.target.value)}>
+          </Select>
+        </Field>
+        <Field label="Status" full>
+          <Select value={form.status} onChange={(v) => set('status', v)}>
             <option value="active">Active</option>
             <option value="invited">Invited (can self-register with this email)</option>
             <option value="suspended">Suspended</option>
             <option value="exited">Exited</option>
-          </select>
-        </div>
-      </div>
-      <div className="flex justify-end gap-2 mt-5">
+          </Select>
+        </Field>
+      </FieldGrid>
+
+      {!member && (
+        <label className="flex items-center gap-2 mt-4 text-sm text-gray-600 dark:text-gray-300 cursor-pointer">
+          <input type="checkbox" checked={sendInvite} onChange={(e) => setSendInvite(e.target.checked)} className="rounded border-gray-300" />
+          Email a verification link so they can set a password
+        </label>
+      )}
+
+      <FormActions>
         <button className="btn btn-md btn-secondary" onClick={onClose}>Cancel</button>
         <button className="btn btn-md btn-primary" onClick={save} disabled={saving}>{saving ? <Spinner className="w-4 h-4" /> : null}{member ? 'Save' : 'Add'}</button>
-      </div>
+      </FormActions>
     </Modal>
   );
 }
@@ -189,7 +202,8 @@ function BeneficiariesModal({ member, onClose }: { member: Member; onClose: () =
       )}
       <div className="border-t border-gray-100 dark:border-gray-700 pt-4 grid sm:grid-cols-2 gap-3">
         <input className="input" placeholder="Full name *" value={form.full_name} onChange={(e) => set('full_name', e.target.value)} />
-        <input className="input" placeholder="Relationship" value={form.relationship} onChange={(e) => set('relationship', e.target.value)} />
+        <input className="input" list="ben-rel" placeholder="Relationship" value={form.relationship} onChange={(e) => set('relationship', e.target.value)} />
+        <datalist id="ben-rel">{RELATIONSHIPS.map((r) => <option key={r} value={r} />)}</datalist>
         <input className="input" placeholder="Phone" value={form.phone} onChange={(e) => set('phone', e.target.value)} />
         <input className="input" placeholder="Email" value={form.email} onChange={(e) => set('email', e.target.value)} />
         <input className="input sm:col-span-2" placeholder="Additional info" value={form.additional_info} onChange={(e) => set('additional_info', e.target.value)} />

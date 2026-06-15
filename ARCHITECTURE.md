@@ -22,7 +22,7 @@ auth.users ──< members >── clubs            (members = the join: user �
 - Club creation is atomic via the `create_club()` RPC: it inserts the club **and** the
   caller's admin membership in one transaction, side-stepping the RLS chicken-and-egg.
 
-## The eleven tables
+## The core tables
 
 | Table | Purpose |
 |-------|---------|
@@ -30,13 +30,15 @@ auth.users ──< members >── clubs            (members = the join: user �
 | `member_roles` | RBAC lookup: `member`, `admin`. |
 | `members` | Membership + profile. `role` (access) and `society_role` (Chairperson/Treasurer/…). |
 | `member_beneficiaries` | Each member's beneficiaries (denormalised `club_id` for clean RLS). |
-| `club_goals` | The rules engine input: frequency, amount, increment, due date, penalty config, proof mode. |
+| `club_goals` | Rules engine input: frequency, amount, increment (`increment_mode` fixed/percent, `interest_method` simple/compound), due date, penalty config, proof mode. |
 | `club_contributions` | Per member / goal / period. Tracks due vs paid, advances, late status, payment method, POP. |
-| `club_penalties` | Penalties recorded separately (one auto-penalty per overdue contribution). |
-| `club_deductions` | Record-keeping for money that moves **outside** the app (charges, payouts). |
+| `club_penalties` | Penalties recorded separately (one auto-penalty per overdue contribution); waivable with a reason in `notes`. |
+| `club_extension_requests` | Member requests for more time on a contribution; admins approve/decline. Approved + active requests suppress penalties. |
+| `club_deductions` | Record-keeping for money that moves **outside** the app (charges, payouts); capped to available balance in the UI. |
 | `club_event_types` | Global defaults (`club_id` null) + per-club custom types. |
-| `club_events` | Weddings, funerals, payouts… with status, beneficiary, what-went-well, lessons-learned. |
-| `club_operations` | Meetings: agenda, attendance (jsonb), minutes, AI summary. |
+| `club_events` | Weddings, funerals, payouts… with status, beneficiary, lessons; member `apologies` + `apology_times`. |
+| `club_operations` | Meetings: time/duration, location, agenda, attendance, `apologies` + `apology_times` (jsonb), minutes, AI summary. |
+| `club_documents` | Constitution + additional club documents (link or file in the `club-docs` bucket); members read, admins write. |
 
 Pricing needs **no table** — it's the `club_billing` view computed from active member count.
 
@@ -46,11 +48,13 @@ Pricing needs **no table** — it's the `club_billing` view computed from active
 into ledger rows and enforce the rules:
 
 - **`generate_contributions(goal_id)`** — walks the goal's schedule (weekly/monthly/yearly)
-  from `start_date` to one period beyond today, applies the increment ramp, and inserts a
-  `club_contributions` row for every active member (idempotent via a unique constraint).
-- **`apply_penalties(club_id)`** — finds contributions past `due_date + grace` that aren't
-  fully paid and have no penalty yet, then writes a `club_penalties` row using the goal's
-  `penalty_type`/`penalty_amount` and flags the contribution `late`.
+  from `start_date` to one period beyond today, applies the increment ramp (fixed Rand or
+  percentage, simple or compound), and inserts a `club_contributions` row for every active
+  member (idempotent via a unique constraint).
+- **`apply_penalties(club_id)`** — finds contributions past `due_date + grace` that aren't fully
+  paid and have no penalty yet **and have no approved, still-active extension**, then writes a
+  `club_penalties` row using the goal's `penalty_type`/`penalty_amount` and flags the
+  contribution `late`.
 
 Advance payments fall out naturally: paying a row whose `due_date` is in the future sets
 `is_advance = true`. Partial payments set `partial`; full payments set `paid`.
@@ -77,10 +81,13 @@ outside the app and only **recorded** in `club_deductions`.
 
 ## Frontend data flow
 
-`AuthContext` holds the session, the user's memberships and the active club + role. Pages call
-typed functions in `src/lib/api.ts` through the `useAsync` hook (with `reload()`), and mutate
-through the same module. The DeepSeek layer (`src/services/aiService.ts`) is isolated so the
-deterministic forecast in `src/lib/forecast.ts` works with or without an API key.
+`AuthContext` holds the session, the user's memberships, the active club + role, and the
+"view as member" preview flag. `ThemeContext` manages light/dark/system (light default).
+Pages call typed functions in `src/lib/api.ts` through the `useAsync` hook (with `reload()`),
+and mutate through the same module. Analytics is computed in-app by `src/lib/analytics.ts`
+(deterministic statistical models). The DeepSeek layer (`src/services/aiService.ts`) and the
+forecast in `src/lib/forecast.ts` remain wired but the AI surfaces are currently disabled in the
+UI (Coming soon) until the key moves server-side.
 
 ## Why this shape
 

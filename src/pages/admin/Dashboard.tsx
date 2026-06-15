@@ -145,24 +145,20 @@ export default function Dashboard() {
           )}
         </div>
 
-        {/* AI insights */}
-        <div className="card p-5 flex flex-col">
+        {/* AI insights — temporarily disabled (Coming soon). Code kept for re-enable. */}
+        <div className="card p-5 flex flex-col opacity-90">
           <h2 className="font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2 mb-1">
-            <Sparkles className="w-4.5 h-4.5 text-brand-600" style={{ width: 18, height: 18 }} /> AI forecast
+            <Sparkles className="w-4.5 h-4.5 text-gray-400" style={{ width: 18, height: 18 }} /> AI forecast
+            <span className="badge badge-gray ml-1">Coming soon</span>
           </h2>
-          <p className="text-xs text-gray-500 mb-4">DeepSeek reads your contributions, withdrawals & penalties and predicts what's ahead.</p>
+          <p className="text-xs text-gray-500 mb-4">AI will read your contributions, withdrawals &amp; penalties and predict what's ahead.</p>
 
           {!ai && (
             <div className="flex-1 flex flex-col items-center justify-center text-center gap-3">
-              <button className="btn btn-md btn-primary" onClick={runAI} disabled={aiLoading}>
-                {aiLoading ? <Spinner className="w-4 h-4" /> : <Wand2 className="w-4 h-4" />}
-                {aiLoading ? 'Analysing…' : 'Predict the future'}
+              <button className="btn btn-md btn-secondary cursor-not-allowed" disabled title="Coming soon">
+                <Wand2 className="w-4 h-4" /> Predict the future
               </button>
-              {!isAIConfigured() && (
-                <p className="text-2xs text-gray-400 flex items-center gap-1 max-w-[14rem]">
-                  <Info className="w-3 h-3" /> Set VITE_DEEPSEEK_API_KEY in .env to enable.
-                </p>
-              )}
+              <p className="text-2xs text-gray-400 max-w-[15rem]">AI forecasting is being finalised and will be switched on soon.</p>
             </div>
           )}
 

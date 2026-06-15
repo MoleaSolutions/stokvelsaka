@@ -6,6 +6,9 @@ export type GoalFrequency = 'weekly' | 'monthly' | 'yearly';
 export type GoalStatus = 'draft' | 'active' | 'closed';
 export type PenaltyType = 'flat' | 'percent' | 'none';
 export type ProofMode = 'none' | 'attachment' | 'api';
+export type IncrementMode = 'fixed' | 'percent';
+export type InterestMethod = 'simple' | 'compound';
+export type DocumentType = 'constitution' | 'minutes' | 'policy' | 'financials' | 'other';
 export type ContributionStatus = 'pending' | 'partial' | 'paid' | 'late' | 'waived';
 export type PaymentMethod = 'eft' | 'ozow' | 'pop' | 'cash' | 'other';
 export type PenaltyStatus = 'outstanding' | 'paid' | 'waived';
@@ -80,6 +83,8 @@ export interface Goal {
   contribution_amount: number;
   increment_amount: number;
   increment_period_years: number;
+  increment_mode: IncrementMode;       // 'fixed' = R amount, 'percent' = %
+  interest_method: InterestMethod;     // 'simple' | 'compound'
   due_day: number | null;
   due_month: number | null;
   start_date: string;
@@ -169,6 +174,8 @@ export interface ClubEvent {
   beneficiary_member_id: string | null;
   amount_pledged: number | null;
   amount_disbursed: number | null;
+  apologies: string[];               // member_ids who sent apologies for this event
+  apology_times: Record<string, string>; // member_id → ISO timestamp
   what_went_well: string | null;
   lessons_learned: string | null;
   created_by: string | null;
@@ -181,13 +188,45 @@ export interface Operation {
   club_id: string;
   title: string;
   meeting_date: string | null;
+  meeting_time: string | null;       // 'HH:MM' (24h)
+  duration_minutes: number;          // default 60
   location: string | null;
   agenda: string | null;
   attendance: string[];
+  apologies: string[];               // member_ids who sent apologies
+  apology_times: Record<string, string>; // member_id → ISO timestamp
   minutes: string | null;
   ai_summary: string | null;
   next_meeting_date: string | null;
   created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type ExtensionStatus = 'pending' | 'approved' | 'declined';
+
+export interface ExtensionRequest {
+  id: string;
+  club_id: string;
+  contribution_id: string;
+  member_id: string;
+  requested_due_date: string;
+  reason: string | null;
+  status: ExtensionStatus;
+  decided_by: string | null;
+  decided_at: string | null;
+  created_at: string;
+}
+
+export interface ClubDocument {
+  id: string;
+  club_id: string;
+  title: string;
+  doc_type: DocumentType;
+  description: string | null;
+  file_url: string | null;
+  storage_path: string | null;
+  uploaded_by: string | null;
   created_at: string;
   updated_at: string;
 }

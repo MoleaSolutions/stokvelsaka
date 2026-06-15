@@ -39,7 +39,7 @@ export function LoadingScreen({ label = 'Loading your workspace…' }: { label?:
 
 export function PageHeader({
   title, subtitle, action,
-}: { title: string; subtitle?: string; action?: ReactNode }) {
+}: { title: ReactNode; subtitle?: string; action?: ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-4 mb-6">
       <div>

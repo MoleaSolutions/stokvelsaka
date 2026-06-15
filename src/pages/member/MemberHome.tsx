@@ -4,7 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useAsync } from '../../hooks/useAsync';
 import { PageHeader, Spinner, StatusBadge, EmptyState } from '../../components/ui';
 import { listContributions, listPenalties, listGoals, listEvents } from '../../lib/api';
-import { formatZAR, formatDate } from '../../lib/format';
+import { formatZAR, formatDate, todayISO } from '../../lib/format';
 
 export default function MemberHome() {
   const { activeMembership } = useAuth();
@@ -28,7 +28,16 @@ export default function MemberHome() {
   const penOutstanding = penalties.filter((p) => p.status === 'outstanding').reduce((a, p) => a + Number(p.amount), 0);
   const upcoming = contribs.filter((c) => (c.computed_status ?? c.status) !== 'paid' && (c.computed_status ?? c.status) !== 'waived')
     .sort((a, b) => a.due_date.localeCompare(b.due_date)).slice(0, 5);
-  const upcomingEvents = events.filter((e) => e.status === 'planned').slice(0, 3);
+  const today = todayISO();
+  const dated = events.filter((e) => e.event_date && e.status !== 'cancelled');
+  const futureEvents = dated
+    .filter((e) => (e.event_date as string) >= today)
+    .sort((a, b) => (a.event_date as string).localeCompare(b.event_date as string));
+  // Fall back to the most recent planned events if nothing is dated in the future.
+  const upcomingEvents = (futureEvents.length > 0
+    ? futureEvents
+    : [...dated].sort((a, b) => (b.event_date as string).localeCompare(a.event_date as string))
+  ).slice(0, 4);
 
   return (
     <>

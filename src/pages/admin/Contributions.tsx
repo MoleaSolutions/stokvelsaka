@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { Wallet, AlertTriangle, Upload, Check, Ban, FileText, Banknote } from 'lucide-react';
+import { Wallet, AlertTriangle, Upload, Check, Ban, FileText, Banknote, CalendarClock, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { useAsync } from '../../hooks/useAsync';
@@ -7,6 +7,7 @@ import { PageHeader, Modal, Spinner, EmptyState, StatusBadge } from '../../compo
 import {
   listContributions, listMembers, listGoals, recordPayment, waiveContribution,
   uploadProofOfPayment, getProofUrl, applyPenalties,
+  listExtensionRequests, decideExtension,
 } from '../../lib/api';
 import { formatZAR, formatDate, memberName, todayISO } from '../../lib/format';
 import type { Contribution, Member, Goal } from '../../lib/types';
@@ -16,11 +17,12 @@ export default function Contributions() {
   const toast = useToast();
   const clubId = activeMembership!.club_id;
 
+  const adminMemberId = activeMembership!.id;
   const { data, loading, reload } = useAsync(async () => {
-    const [contributions, members, goals] = await Promise.all([
-      listContributions(clubId), listMembers(clubId), listGoals(clubId),
+    const [contributions, members, goals, extensions] = await Promise.all([
+      listContributions(clubId), listMembers(clubId), listGoals(clubId), listExtensionRequests(clubId),
     ]);
-    return { contributions, members, goals };
+    return { contributions, members, goals, extensions };
   }, [clubId]);
 
   const [fGoal, setFGoal] = useState('');
@@ -55,10 +57,42 @@ export default function Contributions() {
     try { await waiveContribution(c.id); toast.success('Waived'); reload(); } catch (e: any) { toast.error(e.message); }
   };
 
+  const pendingExt = (data?.extensions ?? []).filter((e) => e.status === 'pending');
+  const contribMap = useMemo(() => new Map((data?.contributions ?? []).map((c) => [c.id, c])), [data]);
+  const decide = async (id: string, status: 'approved' | 'declined') => {
+    try { await decideExtension(id, status, adminMemberId); toast.success(`Extension ${status}`); reload(); }
+    catch (e: any) { toast.error(e.message); }
+  };
+
   return (
     <>
       <PageHeader title="Contributions" subtitle="Record payments, advances and proof of payment"
         action={<button className="btn btn-md btn-secondary" onClick={doPenalties} disabled={busy}>{busy ? <Spinner className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />} Apply penalties</button>} />
+
+      {pendingExt.length > 0 && (
+        <div className="card p-4 mb-4 border-amber-200 dark:border-amber-900/40">
+          <h2 className="font-bold text-sm flex items-center gap-2 mb-3"><CalendarClock className="w-4 h-4 text-amber-600" /> Extension requests ({pendingExt.length})</h2>
+          <div className="space-y-2">
+            {pendingExt.map((e) => {
+              const c = contribMap.get(e.contribution_id);
+              return (
+                <div key={e.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-surface-sunken dark:bg-gray-900 rounded-lg px-3 py-2">
+                  <div className="text-sm min-w-0">
+                    <span className="font-medium text-gray-900 dark:text-gray-100">{memberName(memberMap.get(e.member_id))}</span>
+                    <span className="text-gray-500"> · {c ? c.period_label : 'contribution'} · new date {formatDate(e.requested_due_date)}</span>
+                    {e.reason && <p className="text-xs text-gray-500 mt-0.5">“{e.reason}”</p>}
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button className="btn btn-sm btn-success" onClick={() => decide(e.id, 'approved')}><Check className="w-4 h-4" /> Approve</button>
+                    <button className="btn btn-sm btn-secondary" onClick={() => decide(e.id, 'declined')}><X className="w-4 h-4" /> Decline</button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <p className="text-2xs text-gray-400 mt-2">Approved requests suppress penalties until the new date passes.</p>
+        </div>
+      )}
 
       <div className="flex flex-wrap gap-2 mb-4">
         <select className="input input-sm w-auto" value={fGoal} onChange={(e) => setFGoal(e.target.value)}>

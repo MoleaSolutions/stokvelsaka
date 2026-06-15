@@ -109,11 +109,39 @@ export async function forecastInsights(payload: ForecastPayload): Promise<AIFore
   }
 }
 
-// ── Meeting minutes summary (bonus, used by Operations) ────────
-export async function summarizeMinutes(minutes: string): Promise<string> {
+// ── Meeting minutes: structure & summarize ─────────────────────
+export type SummaryStyle = 'concise' | 'detailed';
+
+const STYLE_PROMPT: Record<SummaryStyle, string> = {
+  concise:
+    'Produce a SHORT structured summary with these headings, each on its own line: ' +
+    '"Themes:", "Decisions:", "Action items:" (with owners if mentioned), "Next steps:". ' +
+    'Keep it tight — a few bullets per section, one bullet per line starting with "•".',
+  detailed:
+    'Produce a DETAILED structured summary with these headings, each on its own line: ' +
+    '"Overview:", "Key themes:", "Discussion:", "Decisions:", "Action items:" (with owners and dates if mentioned), ' +
+    '"Risks/Concerns:", "Next steps:". Use bullets ("•") under each heading and capture nuance.',
+};
+
+/**
+ * Structure and summarize meeting minutes.
+ * - style: 'concise' or 'detailed'
+ * - preserves the original voice/tone (does not rewrite into corporate-speak)
+ */
+export async function summarizeMinutes(
+  minutes: string,
+  style: SummaryStyle = 'concise'
+): Promise<string> {
   const content = await callAI([
-    { role: 'system', content: 'Summarize stokvel meeting minutes into 4–6 concise bullet points covering decisions and action items. Plain text, one bullet per line starting with "•".' },
-    { role: 'user', content: minutes.slice(0, 6000) },
+    {
+      role: 'system',
+      content:
+        'You structure and summarize South African stokvel meeting minutes. ' +
+        'Preserve the original voice and tone of the minutes — do not formalize, translate, ' +
+        'or invent content. Only organize what is actually there. ' +
+        STYLE_PROMPT[style],
+    },
+    { role: 'user', content: minutes.slice(0, 8000) },
   ]);
   return content.trim();
 }

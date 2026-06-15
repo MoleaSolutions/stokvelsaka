@@ -1,4 +1,6 @@
-export { formatZAR } from './pricing';
+export {
+  formatZAR, formatMoney, formatRand, setActiveCurrency, getActiveCurrency, CURRENCIES,
+} from './pricing';
 
 export function formatDate(iso: string | null | undefined): string {
   if (!iso) return '—';

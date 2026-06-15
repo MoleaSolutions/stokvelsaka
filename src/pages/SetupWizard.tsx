@@ -4,6 +4,7 @@ import { createClub, markSetupCompleted } from '../lib/clubs';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { Logo, Spinner } from '../components/ui';
+import { CURRENCIES } from '../lib/pricing';
 import { signOut as doSignOut } from '../lib/auth';
 import { Target, Building2, Sparkles, ArrowRight, ArrowLeft } from 'lucide-react';
 
@@ -79,10 +80,9 @@ export default function SetupWizard() {
                   <div>
                     <label className="label">Currency</label>
                     <select className="input" value={currency} onChange={(e) => setCurrency(e.target.value)}>
-                      <option value="ZAR">ZAR — South African Rand</option>
-                      <option value="USD">USD — US Dollar</option>
-                      <option value="GBP">GBP — Pound</option>
-                      <option value="EUR">EUR — Euro</option>
+                      {CURRENCIES.map((c) => (
+                        <option key={c.code} value={c.code}>{c.code} — {c.name}</option>
+                      ))}
                     </select>
                   </div>
                 </div>

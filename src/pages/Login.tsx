@@ -2,18 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { signIn } from '../lib/auth';
 import { Logo } from '../components/ui';
-
-const FEATURES = [
-  { icon: '👥', title: 'members', desc: 'roles & beneficiaries' },
-  { icon: '🎯', title: 'goals', desc: 'weekly · monthly · yearly' },
-  { icon: '💸', title: 'contributions', desc: 'advance & late tracking' },
-  { icon: '⚠️', title: 'penalties', desc: 'auto from your rules' },
-  { icon: '🧾', title: 'proof of payment', desc: 'upload & retain' },
-  { icon: '🏦', title: 'ozow eft', desc: 'no card data stored' },
-  { icon: '📅', title: 'events', desc: 'weddings to funerals' },
-  { icon: '📝', title: 'meetings', desc: 'agenda & minutes' },
-  { icon: '🔮', title: 'ai forecast', desc: 'growth vs actuals' },
-];
+import { ThemeButton } from '../components/ThemeToggle';
 
 export default function Login() {
   const navigate = useNavigate();
@@ -37,39 +26,25 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen bg-surface-raised dark:bg-gray-900 flex flex-col">
-      {/* Scrolling feature strip (from the zama login journey) */}
-      <div className="w-full overflow-hidden py-5 border-b border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900">
-        <div className="flex animate-scroll space-x-4">
-          {[...FEATURES, ...FEATURES, ...FEATURES].map((f, i) => (
-            <div key={i} className="flex-shrink-0 w-60 px-5 py-3 bg-gray-50 dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 mx-1">
-              <div className="flex items-center gap-3">
-                <span className="text-2xl">{f.icon}</span>
-                <div>
-                  <div className="text-sm text-gray-900 dark:text-white font-medium">{f.title}</div>
-                  <div className="text-xs text-gray-500 dark:text-gray-400">{f.desc}</div>
-                </div>
-              </div>
-            </div>
-          ))}
+    <div className="min-h-screen bg-surface-raised dark:bg-gray-950 flex flex-col">
+      <nav className="max-w-5xl w-full mx-auto flex items-center justify-between px-6 py-5">
+        <Link to="/"><Logo className="text-lg" /></Link>
+        <div className="flex items-center gap-2">
+          <ThemeButton />
+          <Link to="/" className="btn btn-md btn-ghost">← Home</Link>
         </div>
-      </div>
+      </nav>
 
       <div className="flex-1 flex items-center justify-center p-4">
         <div className="w-full max-w-md">
           <div className="text-center mb-8">
-            <Logo className="text-3xl justify-center" />
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-2 tracking-widest uppercase">
-              power to your stokvel
-            </p>
+            <p className="text-xs text-gray-400 tracking-[0.2em] uppercase">Welcome back</p>
+            <h1 className="text-3xl font-bold text-gray-900 dark:text-white mt-2">
+              Sign in to <span className="underline-draw text-brand-600">Stokvelsaka</span>
+            </h1>
           </div>
 
           <div className="card p-8">
-            <div className="text-center mb-6">
-              <h2 className="text-lg font-bold text-gray-900 dark:text-white">Welcome back</h2>
-              <p className="text-xs text-gray-500 dark:text-gray-400">Sign in to manage your stokvel</p>
-            </div>
-
             {error && (
               <div className="mb-4 p-3 bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/20 rounded-lg text-xs text-red-600 dark:text-red-400">
                 {error}

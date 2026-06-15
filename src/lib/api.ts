@@ -1,7 +1,7 @@
 import { supabase } from './supabaseClient';
 import type {
   Member, Beneficiary, Goal, Contribution, Penalty, Deduction,
-  ClubEvent, EventType, Operation, ClubFinancials,
+  ClubEvent, EventType, Operation, ClubFinancials, ClubDocument, ExtensionRequest,
 } from './types';
 
 // ════════════════ Members ════════════════
@@ -16,6 +16,27 @@ export async function createMember(payload: Partial<Member> & { club_id: string;
   const { data, error } = await supabase.from('members').insert(payload).select().single();
   if (error) throw error;
   return data as Member;
+}
+/**
+ * Email a Supabase verification link to a newly added member so they can join
+ * and set up their account. Uses a client-side magic-link (OTP) with user
+ * auto-creation — no edge function or service-role key required, and it does
+ * NOT disturb the admin's current session. When the member clicks the link and
+ * signs in, link_pending_memberships() attaches their membership by email.
+ * Never throws, so member creation still succeeds even if the email fails.
+ */
+export async function sendMemberInvite(email: string, _clubId?: string): Promise<{ ok: boolean; message: string }> {
+  try {
+    const redirectTo = typeof window !== 'undefined' ? `${window.location.origin}/login` : undefined;
+    const { error } = await supabase.auth.signInWithOtp({
+      email,
+      options: { shouldCreateUser: true, emailRedirectTo: redirectTo },
+    });
+    if (error) return { ok: false, message: error.message };
+    return { ok: true, message: 'Verification link sent' };
+  } catch (e: any) {
+    return { ok: false, message: e?.message ?? 'Invite email could not be sent.' };
+  }
 }
 export async function updateMember(id: string, patch: Partial<Member>) {
   const { error } = await supabase.from('members').update(patch).eq('id', id);
@@ -132,6 +153,29 @@ export async function applyPenalties(clubId: string): Promise<number> {
   return data as number;
 }
 
+// ════════════════ Extension requests ════════════════
+export async function listExtensionRequests(clubId: string, memberId?: string): Promise<ExtensionRequest[]> {
+  let q = supabase.from('club_extension_requests').select('*').eq('club_id', clubId);
+  if (memberId) q = q.eq('member_id', memberId);
+  const { data, error } = await q.order('created_at', { ascending: false });
+  if (error) throw error;
+  return data as ExtensionRequest[];
+}
+export async function requestExtension(payload: {
+  club_id: string; contribution_id: string; member_id: string; requested_due_date: string; reason?: string;
+}) {
+  // upsert so a member can revise a still-pending request on the same contribution
+  const { error } = await supabase.from('club_extension_requests')
+    .upsert({ ...payload, status: 'pending', decided_by: null, decided_at: null }, { onConflict: 'contribution_id' });
+  if (error) throw error;
+}
+export async function decideExtension(id: string, status: 'approved' | 'declined', decidedBy: string) {
+  const { error } = await supabase.from('club_extension_requests')
+    .update({ status, decided_by: decidedBy, decided_at: new Date().toISOString() })
+    .eq('id', id);
+  if (error) throw error;
+}
+
 // ════════════════ Penalties ════════════════
 export async function listPenalties(clubId: string): Promise<Penalty[]> {
   const { data, error } = await supabase
@@ -157,6 +201,10 @@ export async function listDeductions(clubId: string): Promise<Deduction[]> {
 }
 export async function createDeduction(payload: Partial<Deduction> & { club_id: string; amount: number }) {
   const { error } = await supabase.from('club_deductions').insert(payload);
+  if (error) throw error;
+}
+export async function updateDeduction(id: string, patch: Partial<Deduction>) {
+  const { error } = await supabase.from('club_deductions').update(patch).eq('id', id);
   if (error) throw error;
 }
 export async function deleteDeduction(id: string) {
@@ -189,6 +237,12 @@ export async function deleteEvent(id: string) {
   const { error } = await supabase.from('club_events').delete().eq('id', id);
   if (error) throw error;
 }
+/** Member self-service: add/remove the current member from an event's apologies. */
+export async function toggleEventApology(eventId: string): Promise<ClubEvent> {
+  const { data, error } = await supabase.rpc('toggle_event_apology', { p_event_id: eventId });
+  if (error) throw error;
+  return data as ClubEvent;
+}
 
 // ════════════════ Operations (meetings) ════════════════
 export async function listOperations(clubId: string): Promise<Operation[]> {
@@ -209,6 +263,44 @@ export async function updateOperation(id: string, patch: Partial<Operation>) {
 export async function deleteOperation(id: string) {
   const { error } = await supabase.from('club_operations').delete().eq('id', id);
   if (error) throw error;
+}
+/** Member self-service: add/remove the current member from a meeting's apologies. */
+export async function toggleApology(operationId: string): Promise<Operation> {
+  const { data, error } = await supabase.rpc('toggle_apology', { p_operation_id: operationId });
+  if (error) throw error;
+  return data as Operation;
+}
+
+// ════════════════ Documents ════════════════
+export async function listDocuments(clubId: string): Promise<ClubDocument[]> {
+  const { data, error } = await supabase
+    .from('club_documents').select('*').eq('club_id', clubId).order('created_at', { ascending: false });
+  if (error) throw error;
+  return data as ClubDocument[];
+}
+export async function createDocument(payload: Partial<ClubDocument> & { club_id: string; title: string }) {
+  const { error } = await supabase.from('club_documents').insert(payload);
+  if (error) throw error;
+}
+export async function updateDocument(id: string, patch: Partial<ClubDocument>) {
+  const { error } = await supabase.from('club_documents').update(patch).eq('id', id);
+  if (error) throw error;
+}
+export async function deleteDocument(id: string) {
+  const { error } = await supabase.from('club_documents').delete().eq('id', id);
+  if (error) throw error;
+}
+/** Upload a document file → club-docs/<club>/<file>, return its storage path. */
+export async function uploadClubDocument(clubId: string, file: File): Promise<string> {
+  const path = `${clubId}/${Date.now()}-${file.name}`;
+  const { error } = await supabase.storage.from('club-docs').upload(path, file, { upsert: true });
+  if (error) throw error;
+  return path;
+}
+export async function getDocumentUrl(path: string): Promise<string | null> {
+  const { data, error } = await supabase.storage.from('club-docs').createSignedUrl(path, 3600);
+  if (error) return null;
+  return data.signedUrl;
 }
 
 // ════════════════ Financials ════════════════

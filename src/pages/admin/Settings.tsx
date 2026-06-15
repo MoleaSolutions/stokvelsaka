@@ -5,7 +5,9 @@ import { useToast } from '../../context/ToastContext';
 import { useAsync } from '../../hooks/useAsync';
 import { PageHeader, Spinner } from '../../components/ui';
 import { updateClub, getClubBilling } from '../../lib/clubs';
-import { PRICING_TIERS, formatZAR } from '../../lib/pricing';
+import { PRICING_TIERS, formatRand, CURRENCIES } from '../../lib/pricing';
+import { ComboBox } from '../../components/Form';
+import { SA_BANKS } from '../../lib/constants';
 
 export default function Settings() {
   const { activeMembership, refreshMemberships } = useAuth();
@@ -15,6 +17,7 @@ export default function Settings() {
 
   const [f, setF] = useState({
     name: club.name, vision: club.vision ?? '', mission: club.mission ?? '', constitution: club.constitution ?? '',
+    default_currency: club.default_currency ?? 'ZAR',
     bank_account_name: club.bank_account_name ?? '', bank_name: club.bank_name ?? '',
     bank_account_number: club.bank_account_number ?? '', bank_branch_code: club.bank_branch_code ?? '',
   });
@@ -41,6 +44,13 @@ export default function Settings() {
           <h2 className="font-bold flex items-center gap-2 mb-4"><Building2 className="w-4 h-4 text-brand-600" /> Club profile</h2>
           <div className="space-y-3">
             <div><label className="label">Name</label><input className="input" value={f.name} onChange={(e) => set('name', e.target.value)} /></div>
+            <div>
+              <label className="label">Currency</label>
+              <select className="input" value={f.default_currency} onChange={(e) => set('default_currency', e.target.value)}>
+                {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.code} — {c.name}</option>)}
+              </select>
+              <p className="text-2xs text-gray-400 mt-1">Used to display all club amounts. SaaS billing is always in ZAR.</p>
+            </div>
             <div><label className="label">Vision</label><textarea className="input min-h-[60px]" value={f.vision} onChange={(e) => set('vision', e.target.value)} /></div>
             <div><label className="label">Mission</label><textarea className="input min-h-[60px]" value={f.mission} onChange={(e) => set('mission', e.target.value)} /></div>
             <div><label className="label">Constitution</label><textarea className="input min-h-[100px]" value={f.constitution} onChange={(e) => set('constitution', e.target.value)} placeholder="Paste your constitution or a link to it" /></div>
@@ -53,7 +63,7 @@ export default function Settings() {
             <p className="text-xs text-gray-500 mb-4">Required by Ozow EFT. No card details are ever stored.</p>
             <div className="grid sm:grid-cols-2 gap-3">
               <div><label className="label">Account name</label><input className="input" value={f.bank_account_name} onChange={(e) => set('bank_account_name', e.target.value)} /></div>
-              <div><label className="label">Bank</label><input className="input" value={f.bank_name} onChange={(e) => set('bank_name', e.target.value)} /></div>
+              <div><label className="label">Bank</label><ComboBox listId="sa-banks" options={SA_BANKS} value={f.bank_name} onChange={(v) => set('bank_name', v)} placeholder="Select or type a bank" /></div>
               <div><label className="label">Account number</label><input className="input" value={f.bank_account_number} onChange={(e) => set('bank_account_number', e.target.value)} /></div>
               <div><label className="label">Branch code</label><input className="input" value={f.bank_branch_code} onChange={(e) => set('bank_branch_code', e.target.value)} /></div>
             </div>
@@ -63,7 +73,7 @@ export default function Settings() {
             <h2 className="font-bold flex items-center gap-2 mb-4"><Bell className="w-4 h-4 text-brand-600" /> Notifications</h2>
             <div className="space-y-2">
               <Toggle label="Email reminders" checked={notif.email} onChange={(v) => setNotif({ ...notif, email: v })} />
-              <Toggle label="SMS reminders" checked={notif.sms} onChange={(v) => setNotif({ ...notif, sms: v })} />
+              <Toggle label="SMS reminders" checked={false} disabled comingSoon onChange={() => {}} />
               <Toggle label="Penalty notices" checked={notif.penalty_notices} onChange={(v) => setNotif({ ...notif, penalty_notices: v })} />
               <div className="flex items-center justify-between pt-1">
                 <span className="text-sm text-gray-600 dark:text-gray-300">Remind days before due</span>
@@ -80,14 +90,14 @@ export default function Settings() {
         <h2 className="font-bold flex items-center gap-2 mb-4"><CreditCard className="w-4 h-4 text-brand-600" /> Plan & billing</h2>
         <p className="text-sm text-gray-500 mb-4">
           You're on the <strong className="text-gray-900 dark:text-gray-100 capitalize">{billing?.tier ?? 'free'}</strong> plan
-          {billing ? ` — ${formatZAR(billing.monthly_price)}/month for ${billing.active_members} active members.` : '.'}
+          {billing ? ` — ${formatRand(billing.monthly_price)}/month for ${billing.active_members} active members.` : '.'}
           {' '}Pricing scales automatically with membership.
         </p>
         <div className="grid sm:grid-cols-3 gap-3">
           {PRICING_TIERS.map((t) => (
             <div key={t.id} className={`rounded-xl border p-4 ${billing?.tier === t.id ? 'border-brand-500 ring-1 ring-brand-500 bg-brand-50/40 dark:bg-brand-900/20' : 'border-gray-100 dark:border-gray-700'}`}>
               <p className="text-xs uppercase tracking-wider text-gray-400">{t.label}</p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-gray-100">{t.price === 0 ? 'Free' : `${formatZAR(t.price)}`}<span className="text-xs font-normal text-gray-400">{t.price ? '/mo' : ''}</span></p>
+              <p className="text-2xl font-bold text-gray-900 dark:text-gray-100">{t.price === 0 ? 'Free' : `${formatRand(t.price)}`}<span className="text-xs font-normal text-gray-400">{t.price ? '/mo' : ''}</span></p>
               <p className="text-xs text-gray-500 mt-1">{t.blurb}</p>
             </div>
           ))}
@@ -97,12 +107,17 @@ export default function Settings() {
   );
 }
 
-function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+function Toggle({ label, checked, onChange, disabled, comingSoon }: {
+  label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; comingSoon?: boolean;
+}) {
   return (
-    <label className="flex items-center justify-between cursor-pointer">
-      <span className="text-sm text-gray-600 dark:text-gray-300">{label}</span>
-      <button type="button" onClick={() => onChange(!checked)}
-        className={`w-10 h-6 rounded-full transition-colors relative ${checked ? 'bg-brand-600' : 'bg-gray-300 dark:bg-gray-600'}`}>
+    <label className={`flex items-center justify-between ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
+      <span className="text-sm text-gray-600 dark:text-gray-300 flex items-center gap-2">
+        {label}
+        {comingSoon && <span className="badge badge-gray">Coming soon</span>}
+      </span>
+      <button type="button" onClick={() => !disabled && onChange(!checked)} disabled={disabled}
+        className={`w-10 h-6 rounded-full transition-colors relative ${checked ? 'bg-brand-600' : 'bg-gray-300 dark:bg-gray-600'} ${disabled ? 'opacity-50' : ''}`}>
         <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform ${checked ? 'translate-x-4' : ''}`} />
       </button>
     </label>
