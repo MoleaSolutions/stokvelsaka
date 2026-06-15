@@ -11,10 +11,10 @@ type IconType = ComponentType<{ className?: string }>;
  * they exist. Globe (Contact) points at the site.
  */
 const SOCIALS: { name: string; href: string; Icon: IconType }[] = [
-  { name: 'Facebook', href: 'https://www.facebook.com/arezame', Icon: FacebookIcon },
+  { name: 'Facebook', href: 'https://www.facebook.com/share/1B9xAeP7Wp/?mibextid=wwXIfr', Icon: FacebookIcon },
   { name: 'Instagram', href: 'https://www.instagram.com/stokvelsaka/', Icon: InstagramIcon },
-  { name: 'LinkedIn', href: 'https://www.linkedin.com/company/arezame', Icon: LinkedInIcon },
-  { name: 'X', href: 'https://x.com/arezame', Icon: XIcon },
+  { name: 'LinkedIn', href: 'https://www.linkedin.com/company/arezame/about/?viewAsMember=true', Icon: LinkedInIcon },
+  { name: 'X', href: 'https://x.com/arezameng', Icon: XIcon },
   { name: 'Contact', href: 'https://www.arezame.com/contact', Icon: Globe },
 ];
 
