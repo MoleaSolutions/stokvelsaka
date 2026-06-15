@@ -11,11 +11,11 @@ type IconType = ComponentType<{ className?: string }>;
  * they exist. Globe (Contact) points at the site.
  */
 const SOCIALS: { name: string; href: string; Icon: IconType }[] = [
-  { name: 'Facebook', href: 'https://www.facebook.com/stokvelsaka', Icon: FacebookIcon },
+  { name: 'Facebook', href: 'https://www.facebook.com/arezame', Icon: FacebookIcon },
   { name: 'Instagram', href: 'https://www.instagram.com/stokvelsaka/', Icon: InstagramIcon },
-  { name: 'LinkedIn', href: 'https://www.linkedin.com/company/stokvelsaka', Icon: LinkedInIcon },
-  { name: 'X', href: 'https://x.com/stokvelsaka', Icon: XIcon },
-  { name: 'Contact', href: 'https://stokvelsaka.co.za', Icon: Globe },
+  { name: 'LinkedIn', href: 'https://www.linkedin.com/company/arezame', Icon: LinkedInIcon },
+  { name: 'X', href: 'https://x.com/arezame', Icon: XIcon },
+  { name: 'Contact', href: 'https://www.arezame.com/contact', Icon: Globe },
 ];
 
 export default function Footer() {
