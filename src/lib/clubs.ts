@@ -49,6 +49,49 @@ export async function updateClub(clubId: string, patch: Partial<Club>): Promise<
   if (error) throw error;
 }
 
+const LOGO_BUCKET = 'club-logos';
+const MAX_LOGO_BYTES = 2 * 1024 * 1024; // keep in sync with the bucket's file_size_limit (0011)
+const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
+
+/**
+ * Upload a club logo to the public `club-logos` bucket (path: <club_id>/<file>),
+ * persist its public URL on the club, and return that URL.
+ * Writes are gated to club admins by storage RLS (see migration 0011).
+ */
+export async function uploadClubLogo(clubId: string, file: File): Promise<string> {
+  if (!LOGO_TYPES.includes(file.type)) {
+    throw new Error('Logo must be a PNG, JPG, WEBP or SVG image.');
+  }
+  if (file.size > MAX_LOGO_BYTES) {
+    throw new Error('Logo must be 2 MB or smaller.');
+  }
+
+  const ext = (file.name.split('.').pop() || 'png').toLowerCase();
+  // Timestamped name so the public URL changes on replace (busts any CDN/browser cache).
+  const path = `${clubId}/logo-${Date.now()}.${ext}`;
+
+  const { error: upErr } = await supabase.storage
+    .from(LOGO_BUCKET)
+    .upload(path, file, { upsert: true, contentType: file.type, cacheControl: '3600' });
+  if (upErr) throw upErr;
+
+  const { data } = supabase.storage.from(LOGO_BUCKET).getPublicUrl(path);
+  const url = data.publicUrl;
+  await updateClub(clubId, { logo_url: url } as Partial<Club>);
+  return url;
+}
+
+/** Remove the stored logo object (best-effort) and clear the club's logo_url. */
+export async function removeClubLogo(clubId: string, currentUrl: string | null): Promise<void> {
+  const marker = `/${LOGO_BUCKET}/`;
+  if (currentUrl && currentUrl.includes(marker)) {
+    const objectPath = currentUrl.slice(currentUrl.indexOf(marker) + marker.length).split('?')[0];
+    // Ignore storage errors here — clearing the column is what matters to the UI.
+    await supabase.storage.from(LOGO_BUCKET).remove([objectPath]).catch(() => {});
+  }
+  await updateClub(clubId, { logo_url: null } as Partial<Club>);
+}
+
 export async function markSetupCompleted(clubId: string): Promise<void> {
   const { error } = await supabase
     .from('clubs')

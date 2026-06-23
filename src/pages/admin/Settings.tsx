@@ -1,10 +1,10 @@
-import { useState } from 'react';
-import { Save, Building2, Landmark, Bell, CreditCard } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Save, Building2, Landmark, Bell, CreditCard, ImageUp, Trash2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { useAsync } from '../../hooks/useAsync';
 import { PageHeader, Spinner } from '../../components/ui';
-import { updateClub, getClubBilling } from '../../lib/clubs';
+import { updateClub, getClubBilling, uploadClubLogo, removeClubLogo } from '../../lib/clubs';
 import { PRICING_TIERS, formatRand, CURRENCIES } from '../../lib/pricing';
 import { ComboBox } from '../../components/Form';
 import { SA_BANKS } from '../../lib/constants';
@@ -25,6 +25,34 @@ export default function Settings() {
   const [saving, setSaving] = useState(false);
   const set = (k: string, v: string) => setF((p) => ({ ...p, [k]: v }));
 
+  // ── Logo ───────────────────────────────────────────────────────
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [logoUrl, setLogoUrl] = useState<string | null>(club.logo_url);
+  const [logoBusy, setLogoBusy] = useState(false);
+
+  const onPickLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ''; // let the same file be re-selected after a failure
+    if (!file) return;
+    setLogoBusy(true);
+    try {
+      const url = await uploadClubLogo(club.id, file);
+      setLogoUrl(url);
+      await refreshMemberships();
+      toast.success('Logo updated');
+    } catch (err: any) { toast.error(err.message); } finally { setLogoBusy(false); }
+  };
+
+  const onRemoveLogo = async () => {
+    setLogoBusy(true);
+    try {
+      await removeClubLogo(club.id, logoUrl);
+      setLogoUrl(null);
+      await refreshMemberships();
+      toast.success('Logo removed');
+    } catch (err: any) { toast.error(err.message); } finally { setLogoBusy(false); }
+  };
+
   const save = async () => {
     setSaving(true);
     try {
@@ -43,6 +71,30 @@ export default function Settings() {
         <section className="card p-5">
           <h2 className="font-bold flex items-center gap-2 mb-4"><Building2 className="w-4 h-4 text-brand-600" /> Club profile</h2>
           <div className="space-y-3">
+            <div>
+              <label className="label">Logo</label>
+              <div className="flex items-center gap-4">
+                <div className="w-16 h-16 rounded-xl border border-gray-100 dark:border-gray-700 bg-surface-raised dark:bg-gray-800 flex items-center justify-center overflow-hidden shrink-0">
+                  {logoUrl
+                    ? <img src={logoUrl} alt={`${club.name} logo`} className="w-full h-full object-contain" />
+                    : <span className="text-2xl font-bold text-brand-600">{club.name?.[0]?.toUpperCase() ?? 'S'}</span>}
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={onPickLogo} />
+                    <button type="button" className="btn btn-sm btn-secondary" onClick={() => fileRef.current?.click()} disabled={logoBusy}>
+                      {logoBusy ? <Spinner className="w-4 h-4" /> : <ImageUp className="w-4 h-4" />} {logoUrl ? 'Replace' : 'Upload'}
+                    </button>
+                    {logoUrl && (
+                      <button type="button" className="btn btn-sm btn-ghost text-gray-400" onClick={onRemoveLogo} disabled={logoBusy}>
+                        <Trash2 className="w-4 h-4" /> Remove
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-2xs text-gray-400 mt-1">PNG, JPG, WEBP or SVG · max 2 MB. Saved instantly.</p>
+                </div>
+              </div>
+            </div>
             <div><label className="label">Name</label><input className="input" value={f.name} onChange={(e) => set('name', e.target.value)} /></div>
             <div>
               <label className="label">Currency</label>

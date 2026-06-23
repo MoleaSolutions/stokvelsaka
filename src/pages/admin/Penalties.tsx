@@ -4,7 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { useAsync } from '../../hooks/useAsync';
 import { PageHeader, Modal, Spinner, EmptyState, StatusBadge } from '../../components/ui';
-import { listPenalties, listMembers, createPenalty, updatePenalty } from '../../lib/api';
+import { listPenalties, listMembers, createPenalty, updatePenalty, notify } from '../../lib/api';
 import { formatZAR, formatDate, memberName, todayISO } from '../../lib/format';
 import type { Penalty, Member } from '../../lib/types';
 
@@ -115,7 +115,16 @@ function PenaltyForm({ clubId, members, onClose, onSaved }: { clubId: string; me
   const save = async () => {
     if (!memberId || !Number(amount)) { toast.error('Member and amount required'); return; }
     setSaving(true);
-    try { await createPenalty({ club_id: clubId, member_id: memberId, reason, amount: Number(amount) }); toast.success('Penalty added'); onSaved(); }
+    try {
+      const penalty = await createPenalty({ club_id: clubId, member_id: memberId, reason, amount: Number(amount) });
+      toast.success('Penalty added');
+      // Best-effort penalty notice — routed by the club's notification_settings.
+      notify({
+        club_id: clubId, kind: 'penalty', member_ids: [memberId], ref_id: penalty.id,
+        data: { reason, amount: formatZAR(Number(amount)) },
+      }).catch(() => {});
+      onSaved();
+    }
     catch (e: any) { toast.error(e.message); setSaving(false); }
   };
 

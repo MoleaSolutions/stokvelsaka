@@ -18,25 +18,48 @@ export async function createMember(payload: Partial<Member> & { club_id: string;
   return data as Member;
 }
 /**
- * Email a Supabase verification link to a newly added member so they can join
- * and set up their account. Uses a client-side magic-link (OTP) with user
- * auto-creation — no edge function or service-role key required, and it does
- * NOT disturb the admin's current session. When the member clicks the link and
- * signs in, link_pending_memberships() attaches their membership by email.
- * Never throws, so member creation still succeeds even if the email fails.
+ * Invite a newly added member to join. Calls the `invite-member` Edge Function
+ * (service-role, admin-gated) which delivers the link via Loops when configured,
+ * and falls back to Supabase's built-in email otherwise. The admin's session is
+ * untouched; link_pending_memberships() attaches the membership by email on first
+ * sign-in. Never throws, so member creation still succeeds even if the email fails.
  */
-export async function sendMemberInvite(email: string, _clubId?: string): Promise<{ ok: boolean; message: string }> {
+export async function sendMemberInvite(email: string, clubId?: string): Promise<{ ok: boolean; message: string }> {
   try {
-    const redirectTo = typeof window !== 'undefined' ? `${window.location.origin}/login` : undefined;
-    const { error } = await supabase.auth.signInWithOtp({
-      email,
-      options: { shouldCreateUser: true, emailRedirectTo: redirectTo },
+    if (!clubId) return { ok: false, message: 'Missing club — could not send invite.' };
+    const { data, error } = await supabase.functions.invoke('invite-member', {
+      body: { email, club_id: clubId },
     });
-    if (error) return { ok: false, message: error.message };
-    return { ok: true, message: 'Verification link sent' };
+    if (error) {
+      // Surface the function's own JSON error message when available.
+      const ctx = (error as any)?.context;
+      if (ctx && typeof ctx.json === 'function') {
+        const j = await ctx.json().catch(() => null);
+        if (j?.error) return { ok: false, message: j.error };
+      }
+      return { ok: false, message: error.message };
+    }
+    if (data?.error) return { ok: false, message: data.error };
+    return { ok: true, message: 'Invitation sent' };
   } catch (e: any) {
     return { ok: false, message: e?.message ?? 'Invite email could not be sent.' };
   }
+}
+
+/**
+ * Fire a notification through the `send-notification` Edge Function
+ * (admin-gated; routes via the club's notification_settings + Loops).
+ * Best-effort by design — callers should not block their happy path on it.
+ */
+export async function notify(input: {
+  club_id: string;
+  kind: 'penalty' | 'meeting' | 'reminder' | 'overdue';
+  member_ids: string[];
+  ref_id?: string;
+  data?: Record<string, unknown>;
+}): Promise<void> {
+  const { error } = await supabase.functions.invoke('send-notification', { body: input });
+  if (error) throw error;
 }
 export async function updateMember(id: string, patch: Partial<Member>) {
   const { error } = await supabase.from('members').update(patch).eq('id', id);
@@ -184,8 +207,9 @@ export async function listPenalties(clubId: string): Promise<Penalty[]> {
   return data as Penalty[];
 }
 export async function createPenalty(payload: Partial<Penalty> & { club_id: string; member_id: string; amount: number }) {
-  const { error } = await supabase.from('club_penalties').insert(payload);
+  const { data, error } = await supabase.from('club_penalties').insert(payload).select().single();
   if (error) throw error;
+  return data as Penalty;
 }
 export async function updatePenalty(id: string, patch: Partial<Penalty>) {
   const { error } = await supabase.from('club_penalties').update(patch).eq('id', id);

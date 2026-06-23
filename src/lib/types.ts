@@ -19,6 +19,7 @@ export interface Club {
   id: string;
   name: string;
   slug: string | null;
+  logo_url: string | null;
   vision: string | null;
   mission: string | null;
   constitution: string | null;

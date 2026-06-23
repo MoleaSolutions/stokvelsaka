@@ -19,7 +19,7 @@ Built on Vite + React + Supabase, with a teal/emerald design system.
 | Charts   | Recharts |
 | Analytics | In-app statistical models (`src/lib/analytics.ts`) — no external service |
 | AI       | DeepSeek / OpenAI (currently disabled in the UI — "Coming soon") |
-| Email    | Loops (planned) for invites & reminders |
+| Email    | Loops transactional email — invites, reminders & penalty notices (Edge Functions) |
 | Hosting  | Vercel (SPA rewrite in `vercel.json`) |
 
 ## Quick start
@@ -113,8 +113,9 @@ icon toggle on the public pages). Dark mode is class-based and applies across th
 When an admin adds a member with an email, the app sends a **Supabase magic/verification link**
 client-side (`signInWithOtp` with auto-create). It does not disturb the admin's session; when
 the member clicks the link and signs in, `link_pending_memberships()` attaches their membership
-by email. Delivery depends on the Supabase project's Auth email settings (configure custom SMTP
-for production). Loops is the planned provider for transactional email and reminders.
+by email. When Loops is configured (`LOOPS_API_KEY` + template ids), invites are delivered via the
+`invite-member` Edge Function through Loops; otherwise it falls back to Supabase's built-in email.
+Due/overdue reminders and penalty notices are sent through Loops too — see `DEPLOYMENT.md` § 5b.
 
 ## Pricing
 

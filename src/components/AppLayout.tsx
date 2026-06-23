@@ -74,7 +74,7 @@ export default function AppLayout() {
 
   const sidebarBody = (
     <>
-      <ClubSwitcher club={club?.name} memberships={memberships} onSwitch={setActiveClub} isAdmin={isAdmin} />
+      <ClubSwitcher club={club?.name} logoUrl={club?.logo_url} memberships={memberships} onSwitch={setActiveClub} isAdmin={isAdmin} />
       {isClubAdmin && (
         <RoleSwitch viewAsMember={viewAsMember} onChange={(v) => { setViewAsMember(v); navigate('/app'); }} />
       )}
@@ -121,16 +121,21 @@ export default function AppLayout() {
   );
 }
 
-function ClubSwitcher({ club, memberships, onSwitch, isAdmin }: {
-  club?: string; memberships: any[]; onSwitch: (id: string) => void; isAdmin: boolean;
+function ClubSwitcher({ club, logoUrl, memberships, onSwitch, isAdmin }: {
+  club?: string; logoUrl?: string | null; memberships: any[]; onSwitch: (id: string) => void; isAdmin: boolean;
 }) {
   return (
     <div className="px-3 mb-4">
       <div className="card p-3">
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-brand-600 text-white flex items-center justify-center text-sm font-bold">
-            {club?.[0]?.toUpperCase() ?? 'S'}
-          </div>
+          {logoUrl ? (
+            <img src={logoUrl} alt={`${club ?? 'Club'} logo`}
+              className="w-8 h-8 rounded-lg object-contain bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 shrink-0" />
+          ) : (
+            <div className="w-8 h-8 rounded-lg bg-brand-600 text-white flex items-center justify-center text-sm font-bold shrink-0">
+              {club?.[0]?.toUpperCase() ?? 'S'}
+            </div>
+          )}
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">{club ?? 'My stokvel'}</p>
             <span className={`badge ${isAdmin ? 'badge-brand' : 'badge-gray'}`}>{isAdmin ? 'Admin' : 'Member'}</span>
