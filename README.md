@@ -62,7 +62,7 @@ supabase/migrations/
   0010_apology_times.sql    apology timestamps for meetings & events
 ```
 
-There is also an optional Edge Function at `supabase/functions/invite-member/` (an
+There is also an optional Edge Function at `supabase/functions/invite_member/` (an
 admin-authorised, service-role invite). The app does **not** require it — member invites are
 sent client-side via Supabase magic links (see *Member invites* below).
 
@@ -114,7 +114,7 @@ When an admin adds a member with an email, the app sends a **Supabase magic/veri
 client-side (`signInWithOtp` with auto-create). It does not disturb the admin's session; when
 the member clicks the link and signs in, `link_pending_memberships()` attaches their membership
 by email. When Loops is configured (`LOOPS_API_KEY` + template ids), invites are delivered via the
-`invite-member` Edge Function through Loops; otherwise it falls back to Supabase's built-in email.
+`invite_member` Edge Function through Loops; otherwise it falls back to Supabase's built-in email.
 Due/overdue reminders and penalty notices are sent through Loops too — see `DEPLOYMENT.md` § 5b.
 
 ## Pricing
@@ -157,7 +157,7 @@ src/
     member/       MemberHome, MyContributions, Profile
 supabase/
   migrations/     0001–0010 (schema, RLS, functions, views, seed, storage, enhancements)
-  functions/      invite-member (optional Edge Function)
+  functions/      invite_member (optional Edge Function)
 ```
 
 ## More docs

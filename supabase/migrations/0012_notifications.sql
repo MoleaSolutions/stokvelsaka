@@ -46,7 +46,7 @@ using ( public.is_club_admin(club_id) );
 --     '0 7 * * *',                              -- 07:00 UTC daily
 --     $$
 --     select net.http_post(
---       url     := 'https://<PROJECT_REF>.functions.supabase.co/send-reminders',
+--       url     := 'https://<PROJECT_REF>.functions.supabase.co/send_reminder',
 --       headers := jsonb_build_object(
 --                    'Content-Type', 'application/json',
 --                    'x-cron-secret', '<CRON_SECRET>'),

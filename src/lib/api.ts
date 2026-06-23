@@ -18,7 +18,7 @@ export async function createMember(payload: Partial<Member> & { club_id: string;
   return data as Member;
 }
 /**
- * Invite a newly added member to join. Calls the `invite-member` Edge Function
+ * Invite a newly added member to join. Calls the `invite_member` Edge Function
  * (service-role, admin-gated) which delivers the link via Loops when configured,
  * and falls back to Supabase's built-in email otherwise. The admin's session is
  * untouched; link_pending_memberships() attaches the membership by email on first
@@ -27,7 +27,7 @@ export async function createMember(payload: Partial<Member> & { club_id: string;
 export async function sendMemberInvite(email: string, clubId?: string): Promise<{ ok: boolean; message: string }> {
   try {
     if (!clubId) return { ok: false, message: 'Missing club — could not send invite.' };
-    const { data, error } = await supabase.functions.invoke('invite-member', {
+    const { data, error } = await supabase.functions.invoke('invite_member', {
       body: { email, club_id: clubId },
     });
     if (error) {
@@ -47,19 +47,22 @@ export async function sendMemberInvite(email: string, clubId?: string): Promise<
 }
 
 /**
- * Fire a notification through the `send-notification` Edge Function
+ * Fire a notification through the `send_notification` Edge Function
  * (admin-gated; routes via the club's notification_settings + Loops).
  * Best-effort by design — callers should not block their happy path on it.
  */
+export interface NotifyResult { ok: boolean; sent: number; skipped: number; failed: number }
+
 export async function notify(input: {
   club_id: string;
-  kind: 'penalty' | 'meeting' | 'reminder' | 'overdue';
+  kind: 'penalty' | 'meeting' | 'meeting_reminder' | 'reminder' | 'overdue';
   member_ids: string[];
   ref_id?: string;
   data?: Record<string, unknown>;
-}): Promise<void> {
-  const { error } = await supabase.functions.invoke('send-notification', { body: input });
+}): Promise<NotifyResult> {
+  const { data, error } = await supabase.functions.invoke('send_notification', { body: input });
   if (error) throw error;
+  return data as NotifyResult;
 }
 export async function updateMember(id: string, patch: Partial<Member>) {
   const { error } = await supabase.from('members').update(patch).eq('id', id);

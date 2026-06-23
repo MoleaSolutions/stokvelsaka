@@ -192,6 +192,7 @@ export interface Operation {
   meeting_time: string | null;       // 'HH:MM' (24h)
   duration_minutes: number;          // default 60
   location: string | null;
+  meeting_link: string | null;       // join URL / details link for reminders
   agenda: string | null;
   attendance: string[];
   apologies: string[];               // member_ids who sent apologies

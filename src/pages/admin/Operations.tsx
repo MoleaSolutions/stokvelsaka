@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
-import { ClipboardList, Plus, Pencil, Trash2, Sparkles, Users, UserX, Hand, CalendarClock } from 'lucide-react';
+import { ClipboardList, Plus, Pencil, Trash2, Sparkles, Users, UserX, Hand, CalendarClock, Mail } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { useAsync } from '../../hooks/useAsync';
 import { PageHeader, Modal, Spinner, EmptyState } from '../../components/ui';
 import { Field, FieldGrid, Select } from '../../components/Form';
 import { AttendanceCalendar, AttendanceLegend, type AttendanceDay } from '../../components/AttendanceCalendar';
-import { listOperations, listMembers, createOperation, updateOperation, deleteOperation, toggleApology } from '../../lib/api';
+import { listOperations, listMembers, createOperation, updateOperation, deleteOperation, toggleApology, notify } from '../../lib/api';
 import { summarizeMinutes, isAIConfigured, type SummaryStyle } from '../../services/aiService';
 import { formatDate, formatDateTime, memberName, todayISO } from '../../lib/format';
 import { MEETING_LOCATIONS } from '../../lib/constants';
@@ -57,6 +57,49 @@ export default function Operations() {
     } catch (e: any) { toast.error(e.message); }
   };
 
+  // Email the minutes to all active members with an email address (kind: 'meeting').
+  const sendMinutes = async (o: Operation) => {
+    const recipients = (data?.members ?? []).filter((m) => m.status === 'active' && m.email);
+    if (recipients.length === 0) { toast.error('No members with an email address to send to.'); return; }
+    const res = await notify({
+      club_id: clubId, kind: 'meeting', member_ids: recipients.map((m) => m.id), ref_id: o.id,
+      data: {
+        meeting_title: o.title,
+        meeting_date: formatDate(o.meeting_date),
+        minutes: o.minutes ?? '',
+        location: o.location ?? '',
+        next_meeting_date: o.next_meeting_date ? formatDate(o.next_meeting_date) : '',
+      },
+    });
+    if (res.sent > 0) {
+      toast.success(`Minutes emailed to ${res.sent} member${res.sent === 1 ? '' : 's'}${res.skipped ? ` (${res.skipped} skipped)` : ''}.`);
+    } else {
+      toast.error('Nothing sent — enable email notifications in Settings, and confirm members have email addresses.');
+    }
+  };
+
+  // Email an upcoming-meeting reminder (with the join link) to active members.
+  const sendReminder = async (o: Operation) => {
+    const recipients = (data?.members ?? []).filter((m) => m.status === 'active' && m.email);
+    if (recipients.length === 0) { toast.error('No members with an email address to send to.'); return; }
+    const res = await notify({
+      club_id: clubId, kind: 'meeting_reminder', member_ids: recipients.map((m) => m.id), ref_id: o.id,
+      data: {
+        meeting_title: o.title,
+        meeting_date: formatDate(o.meeting_date),
+        meeting_time: o.meeting_time ? o.meeting_time.slice(0, 5) : '',
+        location: o.location ?? '',
+        meeting_link: o.meeting_link ?? '',
+        agenda: o.agenda ?? '',
+      },
+    });
+    if (res.sent > 0) {
+      toast.success(`Reminder emailed to ${res.sent} member${res.sent === 1 ? '' : 's'}${res.skipped ? ` (${res.skipped} skipped)` : ''}.`);
+    } else {
+      toast.error('Nothing sent — enable email notifications in Settings, and confirm members have email addresses.');
+    }
+  };
+
   return (
     <>
       <PageHeader title="Meetings" subtitle="Agenda, attendance, apologies and minutes"
@@ -104,7 +147,7 @@ export default function Operations() {
 
               {/* Selected meeting detail */}
               {selected && <MeetingDetail o={selected} memberMap={memberMap} myMemberId={myMemberId}
-                isAdmin={isAdmin} onApology={sendApology}
+                isAdmin={isAdmin} onApology={sendApology} onSendMinutes={sendMinutes} onSendReminder={sendReminder}
                 onEdit={() => { setEditing(selected); setShow(true); }} onRemove={() => remove(selected)} />}
             </div>
           );
@@ -118,13 +161,25 @@ export default function Operations() {
   );
 }
 
-function MeetingDetail({ o, memberMap, myMemberId, isAdmin, onApology, onEdit, onRemove }: {
+function MeetingDetail({ o, memberMap, myMemberId, isAdmin, onApology, onSendMinutes, onSendReminder, onEdit, onRemove }: {
   o: Operation; memberMap: Map<string, Member>; myMemberId: string; isAdmin: boolean;
-  onApology: (o: Operation) => void; onEdit: () => void; onRemove: () => void;
+  onApology: (o: Operation) => void; onSendMinutes: (o: Operation) => Promise<void>;
+  onSendReminder: (o: Operation) => Promise<void>; onEdit: () => void; onRemove: () => void;
 }) {
   const apologies = o.apologies ?? [];
   const iApologised = apologies.includes(myMemberId);
   const isAttendee = (o.attendance ?? []).includes(myMemberId);
+  const isUpcoming = !!o.meeting_date && (o.meeting_date as string) >= todayISO();
+  const [sendingMinutes, setSendingMinutes] = useState(false);
+  const [sendingReminder, setSendingReminder] = useState(false);
+  const emailMinutes = async () => {
+    setSendingMinutes(true);
+    try { await onSendMinutes(o); } finally { setSendingMinutes(false); }
+  };
+  const emailReminder = async () => {
+    setSendingReminder(true);
+    try { await onSendReminder(o); } finally { setSendingReminder(false); }
+  };
   return (
     <div className="card p-5">
       <div className="flex items-start justify-between gap-2">
@@ -170,6 +225,16 @@ function MeetingDetail({ o, memberMap, myMemberId, isAdmin, onApology, onEdit, o
         )}
         {isAdmin && (
           <>
+            {isUpcoming && (
+              <button className="btn btn-sm btn-ghost" onClick={emailReminder} disabled={sendingReminder} title="Email a reminder (with link) to members">
+                {sendingReminder ? <Spinner className="w-4 h-4" /> : <CalendarClock className="w-4 h-4" />} Send reminder
+              </button>
+            )}
+            {o.minutes && (
+              <button className="btn btn-sm btn-ghost" onClick={emailMinutes} disabled={sendingMinutes} title="Email minutes to members">
+                {sendingMinutes ? <Spinner className="w-4 h-4" /> : <Mail className="w-4 h-4" />} Email minutes
+              </button>
+            )}
             <button className="btn btn-sm btn-ghost" onClick={onEdit}><Pencil className="w-4 h-4" /></button>
             <button className="btn btn-sm btn-ghost text-red-500" onClick={onRemove}><Trash2 className="w-4 h-4" /></button>
           </>
@@ -189,6 +254,7 @@ function OperationForm({ clubId, op, members, onClose, onSaved }: {
     meeting_time: op?.meeting_time?.slice(0, 5) ?? '18:00',
     duration_minutes: String(op?.duration_minutes ?? 60),
     location: op?.location ?? 'Virtual',
+    meeting_link: op?.meeting_link ?? '',
     agenda: op?.agenda ?? '', minutes: op?.minutes ?? '',
     ai_summary: op?.ai_summary ?? '', next_meeting_date: op?.next_meeting_date ?? '',
   });
@@ -223,6 +289,7 @@ function OperationForm({ clubId, op, members, onClose, onSaved }: {
       meeting_time: f.meeting_time || null,
       meeting_date: f.meeting_date || null,
       next_meeting_date: f.next_meeting_date || null,
+      meeting_link: f.meeting_link.trim() || null,
       attendance, apologies,
     };
     try { if (op) await updateOperation(op.id, payload as any); else await createOperation(payload as any); toast.success('Saved'); onSaved(); }
@@ -249,6 +316,10 @@ function OperationForm({ clubId, op, members, onClose, onSaved }: {
           </Select>
         </Field>
         <Field label="Next meeting"><input className="input" type="date" value={f.next_meeting_date} onChange={(e) => set('next_meeting_date', e.target.value)} /></Field>
+        <Field label="Meeting link" full hint="Video call or details URL — included in reminder emails">
+          <input className="input" type="url" inputMode="url" placeholder="https://meet.google.com/…"
+            value={f.meeting_link} onChange={(e) => set('meeting_link', e.target.value)} />
+        </Field>
       </FieldGrid>
 
       <div className="mt-3"><label className="label">Agenda</label><textarea className="input min-h-[70px]" value={f.agenda} onChange={(e) => set('agenda', e.target.value)} /></div>

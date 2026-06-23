@@ -119,9 +119,10 @@ function PenaltyForm({ clubId, members, onClose, onSaved }: { clubId: string; me
       const penalty = await createPenalty({ club_id: clubId, member_id: memberId, reason, amount: Number(amount) });
       toast.success('Penalty added');
       // Best-effort penalty notice — routed by the club's notification_settings.
+      // amount is a plain number; the Loops template prefixes it with {currency}.
       notify({
         club_id: clubId, kind: 'penalty', member_ids: [memberId], ref_id: penalty.id,
-        data: { reason, amount: formatZAR(Number(amount)) },
+        data: { reason, amount: Number(amount).toFixed(2) },
       }).catch(() => {});
       onSaved();
     }

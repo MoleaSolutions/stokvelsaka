@@ -1,5 +1,5 @@
 // ════════════════════════════════════════════════════════════════
-// Stokvelsaka — invite-member Edge Function
+// Stokvelsaka — invite_member Edge Function
 // Invites a newly added member so they can set a password and join.
 //
 // Delivery:
@@ -9,7 +9,7 @@
 //   • Otherwise we fall back to Supabase's built-in invite/recovery
 //     email so the app keeps working before Loops is wired up.
 //
-// Deploy:   supabase functions deploy invite-member
+// Deploy:   supabase functions deploy invite_member
 // Secrets:  SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are injected
 //           automatically. Also set:
 //             supabase secrets set SITE_URL=https://your-app.vercel.app
@@ -18,7 +18,7 @@
 // ════════════════════════════════════════════════════════════════
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { cors, json } from '../_shared/http.ts';
-import { routeEmail, type NotificationSettings } from '../_shared/notify.ts';
+import { routeEmail, currencySymbol, type NotificationSettings } from '../_shared/notify.ts';
 
 const DEFAULT_SETTINGS: NotificationSettings = {
   email: true, sms: false, reminders_days_before: 3, penalty_notices: true,
@@ -61,11 +61,12 @@ Deno.serve(async (req) => {
     // Club context for the email template + routing.
     const { data: club } = await admin
       .from('clubs')
-      .select('name, notification_settings')
+      .select('name, notification_settings, default_currency')
       .eq('id', club_id)
       .maybeSingle();
     const settings: NotificationSettings = { ...DEFAULT_SETTINGS, ...(club?.notification_settings ?? {}) };
     const clubName = club?.name ?? 'your stokvel';
+    const currency = currencySymbol(club?.default_currency);
 
     const loopsReady = !!Deno.env.get('LOOPS_API_KEY') && !!Deno.env.get('LOOPS_TID_INVITE');
 
@@ -93,7 +94,7 @@ Deno.serve(async (req) => {
 
       const result = await routeEmail({
         kind: 'invite', email, settings,
-        data: { action_link: actionLink, club_name: clubName, login_url: redirectTo ?? '' },
+        data: { action_link: actionLink, club_name: clubName, login_url: redirectTo ?? '', currency },
       });
 
       // Best-effort audit (never blocks the response).

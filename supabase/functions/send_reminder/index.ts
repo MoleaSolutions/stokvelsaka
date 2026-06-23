@@ -1,5 +1,5 @@
 // ════════════════════════════════════════════════════════════════
-// Stokvelsaka — send-reminders Edge Function (scheduled)
+// Stokvelsaka — send_reminder Edge Function (scheduled)
 // Sweeps every club for unsettled contributions that are due within the
 // club's `reminders_days_before` window or already overdue, and emails
 // the member via Loops — respecting notification_settings.email.
@@ -10,12 +10,12 @@
 // Schedule it from migration 0012 (pg_cron + pg_net) or a Supabase
 // Scheduled Function.
 //
-// Deploy:  supabase functions deploy send-reminders --no-verify-jwt
+// Deploy:  supabase functions deploy send_reminder --no-verify-jwt
 // Secrets: CRON_SECRET, LOOPS_API_KEY, LOOPS_TID_REMINDER, LOOPS_TID_OVERDUE
 // ════════════════════════════════════════════════════════════════
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { cors, json } from '../_shared/http.ts';
-import { routeEmail, type NotificationSettings } from '../_shared/notify.ts';
+import { routeEmail, currencySymbol, type NotificationSettings } from '../_shared/notify.ts';
 
 const DEFAULT_SETTINGS: NotificationSettings = {
   email: true, sms: false, reminders_days_before: 3, penalty_notices: true,
@@ -42,7 +42,7 @@ Deno.serve(async (req) => {
     const todayISO = toISO(today);
 
     const { data: clubs, error: clubsErr } = await admin
-      .from('clubs').select('id, name, notification_settings');
+      .from('clubs').select('id, name, notification_settings, default_currency');
     if (clubsErr) return json({ error: clubsErr.message }, 500);
 
     let scanned = 0, sent = 0, skipped = 0, failed = 0;
@@ -50,6 +50,7 @@ Deno.serve(async (req) => {
     for (const club of clubs ?? []) {
       const settings: NotificationSettings = { ...DEFAULT_SETTINGS, ...((club as any).notification_settings ?? {}) };
       if (!settings.email) continue;
+      const currency = currencySymbol((club as any).default_currency);
 
       const daysBefore = Number(settings.reminders_days_before ?? 3);
       const horizon = new Date(today);
@@ -89,6 +90,7 @@ Deno.serve(async (req) => {
           data: {
             first_name: m.first_name ?? 'there',
             club_name: (club as any).name ?? 'your stokvel',
+            currency,
             period: (r as any).period_label,
             due_date: (r as any).due_date,
             amount_due: balance.toFixed(2),

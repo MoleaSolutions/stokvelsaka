@@ -30,9 +30,9 @@ tracks files by name and won't re-run an edited one).
 
 ### Optional Edge Function (not required)
 
-`supabase/functions/invite-member/` is an admin-authorised, service-role invite. The app does
+`supabase/functions/invite_member/` is an admin-authorised, service-role invite. The app does
 **not** depend on it — member invites are sent client-side via Supabase magic links. If you want
-the server-side variant: `supabase functions deploy invite-member` and
+the server-side variant: `supabase functions deploy invite_member` and
 `supabase secrets set SITE_URL=https://your-app-url`.
 
 ## 2. Environment variables (Vercel → Settings → Environment Variables)
@@ -79,8 +79,8 @@ git push origin main     # Vercel auto-deploys; Supabase runs migration checks
 ## 5b. Notifications (Loops)
 
 Transactional email runs through [Loops](https://loops.so) via three Edge Functions:
-`invite-member` (member invites), `send-notification` (penalty/meeting notices), and the scheduled
-`send-reminders` (due/overdue contribution reminders). All three route through each club's
+`invite_member` (member invites), `send_notification` (penalty/meeting notices), and the scheduled
+`send_reminder` (due/overdue contribution reminders). All three route through each club's
 `notification_settings` and record every attempt in `notification_log`. SMS is intentionally not
 wired yet (the Settings toggle stays "Coming soon"); the routing layer is email-only.
 
@@ -91,27 +91,30 @@ Setup:
    - `invite` → `action_link`, `club_name`, `login_url`
    - `reminder` / `overdue` → `first_name`, `club_name`, `period`, `due_date`, `amount_due`, `days_overdue`
    - `penalty` → `first_name`, `club_name`, `reason`, `amount`
+   - `meeting` (minutes) → `first_name`, `club_name`, `meeting_title`, `meeting_date`, `minutes`, `location`, `next_meeting_date`
+   - `meeting_reminder` → `first_name`, `club_name`, `meeting_title`, `meeting_date`, `meeting_time`, `location`, `meeting_link`, `agenda`
+   - All sends also include an optional `currency` variable (the club's symbol, e.g. `R`)
 2. Set the secrets (server-side only — never `VITE_`):
 
    ```bash
    supabase secrets set LOOPS_API_KEY=...
    supabase secrets set LOOPS_TID_INVITE=...  LOOPS_TID_REMINDER=... LOOPS_TID_OVERDUE=...
-   supabase secrets set LOOPS_TID_PENALTY=... LOOPS_TID_MEETING=...
+   supabase secrets set LOOPS_TID_PENALTY=... LOOPS_TID_MEETING=... LOOPS_TID_MEETING_REMINDER=...
    supabase secrets set SITE_URL=https://your-app.vercel.app
    supabase secrets set CRON_SECRET=$(openssl rand -hex 24)
    ```
 3. Deploy the functions:
 
    ```bash
-   supabase functions deploy invite-member
-   supabase functions deploy send-notification
-   supabase functions deploy send-reminders --no-verify-jwt
+   supabase functions deploy invite_member
+   supabase functions deploy send_notification
+   supabase functions deploy send_reminder --no-verify-jwt
    ```
 4. Schedule the daily reminder sweep using the `cron.schedule(...)` snippet in migration
    `0012_notifications.sql` (requires the `pg_cron` + `pg_net` extensions), or a Supabase Scheduled
    Function. Fill in `<PROJECT_REF>` and `<CRON_SECRET>`.
 
-Until `LOOPS_API_KEY` + `LOOPS_TID_INVITE` are set, `invite-member` automatically falls back to
+Until `LOOPS_API_KEY` + `LOOPS_TID_INVITE` are set, `invite_member` automatically falls back to
 Supabase's built-in invite email, so the app keeps working before Loops is configured.
 
 ## 6. Still to wire (post-MVP)

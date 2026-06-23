@@ -6,7 +6,7 @@
 // ════════════════════════════════════════════════════════════════
 import { sendTransactional, type LoopsResult } from './loops.ts';
 
-export type NotificationKind = 'invite' | 'reminder' | 'overdue' | 'penalty' | 'meeting';
+export type NotificationKind = 'invite' | 'reminder' | 'overdue' | 'penalty' | 'meeting' | 'meeting_reminder';
 export type Channel = 'email' | 'sms';
 
 export interface NotificationSettings {
@@ -23,10 +23,28 @@ const TEMPLATE_ENV: Record<NotificationKind, string> = {
   overdue: 'LOOPS_TID_OVERDUE',
   penalty: 'LOOPS_TID_PENALTY',
   meeting: 'LOOPS_TID_MEETING',
+  meeting_reminder: 'LOOPS_TID_MEETING_REMINDER',
 };
 
 export function templateIdFor(kind: NotificationKind): string {
   return Deno.env.get(TEMPLATE_ENV[kind]) ?? '';
+}
+
+/**
+ * Currency symbol for an ISO code (e.g. 'ZAR' → 'R', 'BWP' → 'P'), used for the
+ * optional {currency} email variable so templates render the club's currency.
+ * Falls back to the code itself if the runtime can't resolve a symbol.
+ */
+export function currencySymbol(code: string | null | undefined): string {
+  const cc = (code ?? 'ZAR').toUpperCase();
+  try {
+    const parts = new Intl.NumberFormat('en', {
+      style: 'currency', currency: cc, currencyDisplay: 'narrowSymbol',
+    }).formatToParts(0);
+    return parts.find((p) => p.type === 'currency')?.value ?? cc;
+  } catch {
+    return cc;
+  }
 }
 
 /**

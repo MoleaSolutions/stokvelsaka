@@ -1,5 +1,5 @@
 // ════════════════════════════════════════════════════════════════
-// Stokvelsaka — send-notification Edge Function
+// Stokvelsaka — send_notification Edge Function
 // Admin-gated, event-driven notifications (penalty notices, meeting
 // notices, ad-hoc reminders). Routes each recipient through the club's
 // notification_settings + Loops, and records every attempt in
@@ -7,17 +7,17 @@
 //
 // Body: { club_id, kind, member_ids[], ref_id?, data? }
 //
-// Deploy:  supabase functions deploy send-notification
+// Deploy:  supabase functions deploy send_notification
 // Secrets: LOOPS_API_KEY + the LOOPS_TID_* template ids (see _shared/notify.ts)
 // ════════════════════════════════════════════════════════════════
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { cors, json } from '../_shared/http.ts';
-import { routeEmail, type NotificationKind, type NotificationSettings } from '../_shared/notify.ts';
+import { routeEmail, currencySymbol, type NotificationKind, type NotificationSettings } from '../_shared/notify.ts';
 
 const DEFAULT_SETTINGS: NotificationSettings = {
   email: true, sms: false, reminders_days_before: 3, penalty_notices: true,
 };
-const ALLOWED_KINDS: NotificationKind[] = ['penalty', 'meeting', 'reminder', 'overdue'];
+const ALLOWED_KINDS: NotificationKind[] = ['penalty', 'meeting', 'meeting_reminder', 'reminder', 'overdue'];
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -50,9 +50,10 @@ Deno.serve(async (req) => {
 
     // Club context.
     const { data: club } = await admin
-      .from('clubs').select('name, notification_settings').eq('id', club_id).maybeSingle();
+      .from('clubs').select('name, notification_settings, default_currency').eq('id', club_id).maybeSingle();
     const settings: NotificationSettings = { ...DEFAULT_SETTINGS, ...(club?.notification_settings ?? {}) };
     const clubName = club?.name ?? 'your stokvel';
+    const currency = currencySymbol(club?.default_currency);
 
     // Recipients (scoped to the club, so member_ids can't reach across tenants).
     const { data: members } = await admin
@@ -65,7 +66,7 @@ Deno.serve(async (req) => {
     for (const m of members ?? []) {
       const result = await routeEmail({
         kind, email: (m as any).email ?? '', settings,
-        data: { ...(extra ?? {}), first_name: (m as any).first_name ?? 'there', club_name: clubName },
+        data: { ...(extra ?? {}), first_name: (m as any).first_name ?? 'there', club_name: clubName, currency },
       });
       const status = result.ok ? 'sent' : (result.skipped ? 'skipped' : 'failed');
       if (status === 'sent') sent++; else if (status === 'skipped') skipped++; else failed++;
