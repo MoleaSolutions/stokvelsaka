@@ -86,26 +86,24 @@ async function unwrap<T = any>(fn: string, body: Record<string, unknown>): Promi
   return data as T;
 }
 
-/** Loops / secret configuration health-check (booleans only — no values leak). */
-export async function getEmailConfig() {
-  return unwrap('email_test', { action: 'config' });
+/**
+ * Probe Loops / secret configuration without a dedicated function.
+ * An invite dry-run already reports LOOPS_API_KEY, SITE_URL and the invite
+ * template id, so we reuse it as a lightweight health check.
+ */
+export async function probeEmailConfig(clubId: string) {
+  return unwrap('invite_member', { email: 'probe@example.com', club_id: clubId, dry_run: true });
 }
 
-/** Recent notification_log rows (service-role read, across all clubs). */
+/** Recent notification_log rows (direct read; RLS scopes to the admin's clubs). */
 export async function listNotificationLog(limit = 25) {
-  const r = await unwrap<{ rows: any[] }>('email_test', { action: 'logs', limit });
-  return r.rows ?? [];
-}
-
-/** Test a single transactional email (dry-run by default). */
-export async function testEmail(input: {
-  kind: EmailKind;
-  email: string;
-  data?: Record<string, unknown>;
-  dry_run?: boolean;
-  club_id?: string | null;
-}) {
-  return unwrap('email_test', { action: 'send', dry_run: true, ...input });
+  const { data, error } = await supabase
+    .from('notification_log')
+    .select('id, club_id, member_id, channel, kind, recipient, status, provider_id, error, sent_at')
+    .order('sent_at', { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  return (data ?? []) as any[];
 }
 
 /** Test the real invite flow (link generation + Loops) — dry-run by default. */

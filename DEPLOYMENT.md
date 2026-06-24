@@ -111,7 +111,6 @@ Setup:
    supabase functions deploy invite_member
    supabase functions deploy send_notification
    supabase functions deploy send_reminder --no-verify-jwt
-   supabase functions deploy email_test          # super-admin email test console
    ```
 4. Schedule the daily reminder sweep using the `cron.schedule(...)` snippet in migration
    `0012_notifications.sql` (requires the `pg_cron` + `pg_net` extensions), or a Supabase Scheduled
@@ -123,12 +122,20 @@ Supabase's built-in invite email, so the app keeps working before Loops is confi
 ### Email test console (super admin)
 
 Signed in as an allowlisted super admin, an **Email test** entry appears in the sidebar
-(`/app/email-test`). It exercises every email feature with a **Dry-run** mode (resolves the
-template id, routing decision and merge variables without calling Loops) and a **Live** mode
-(real delivery). It also reports provider configuration and the recent `notification_log`.
+(`/app/email-test`). It drives the existing `invite_member`, `send_notification` and
+`send_reminder` functions directly — there is **no separate test function to deploy**. Each
+section has a **Dry-run** mode (resolves the template + routing decision without calling Loops)
+and a **Live** mode (real delivery); the provider-config panel infers status from an invite
+dry-run, and the delivery log reads `notification_log` directly.
+
+Dry-run safety for notifications and the sweep depends on the updated `send_notification` and
+`send_reminder` code being deployed — if a dry-run response is missing `"dry_run": true`, that
+function is still the pre-patch version and may send real email.
+
 The allowlist lives in two mirrored places — the server secret `SUPER_ADMIN_EMAILS`
-(authoritative; defaults to `u12238245@tuks.co.za`) and the client constant
-`SUPER_ADMINS` in `src/lib/superAdmin.ts` (controls visibility only). Keep them in sync.
+(authoritative for the `*_member` / notification functions; defaults to `u12238245@tuks.co.za`)
+and the client constant `SUPER_ADMINS` in `src/lib/superAdmin.ts` (controls sidebar visibility
+only). Keep them in sync.
 
 ## 6. Still to wire (post-MVP)
 
