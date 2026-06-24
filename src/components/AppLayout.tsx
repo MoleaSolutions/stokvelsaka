@@ -7,7 +7,7 @@ import { listBeneficiaries } from '../lib/api';
 import {
   LayoutDashboard, Users, Target, Wallet, AlertTriangle, MinusCircle,
   CalendarHeart, ClipboardList, Settings, LogOut, Menu, X, UserCircle, ChevronDown,
-  LineChart, Eye, Shield, AlertCircle, FileText,
+  LineChart, Eye, Shield, AlertCircle, FileText, MailCheck,
 } from 'lucide-react';
 
 interface NavDef { to: string; label: string; icon: any; end?: boolean; badge?: string; }
@@ -37,9 +37,12 @@ const MEMBER_NAV: NavDef[] = [
 
 export default function AppLayout() {
   const navigate = useNavigate();
-  const { activeMembership, memberships, setActiveClub, isAdmin, isClubAdmin, viewAsMember, setViewAsMember, signOut } = useAuth();
+  const { activeMembership, memberships, setActiveClub, isAdmin, isClubAdmin, isSuperAdmin, viewAsMember, setViewAsMember, signOut } = useAuth();
   const [open, setOpen] = useState(false);
-  const nav = isAdmin ? ADMIN_NAV : MEMBER_NAV;
+  const nav = [
+    ...(isAdmin ? ADMIN_NAV : MEMBER_NAV),
+    ...(isSuperAdmin ? [{ to: '/app/email-test', label: 'Email test', icon: MailCheck, badge: 'Ops' } as NavDef] : []),
+  ];
   const club = activeMembership?.club;
 
   // Profile completeness — drives the badge on "My profile".

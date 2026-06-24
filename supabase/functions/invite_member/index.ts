@@ -18,7 +18,8 @@
 // ════════════════════════════════════════════════════════════════
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { cors, json } from '../_shared/http.ts';
-import { routeEmail, currencySymbol, type NotificationSettings } from '../_shared/notify.ts';
+import { isSuperAdmin } from '../_shared/super_admin.ts';
+import { routeEmail, currencySymbol, templateIdFor, type NotificationSettings } from '../_shared/notify.ts';
 
 const DEFAULT_SETTINGS: NotificationSettings = {
   email: true, sms: false, reminders_days_before: 3, penalty_notices: true,
@@ -43,20 +44,24 @@ Deno.serve(async (req) => {
     const { data: userData, error: userErr } = await admin.auth.getUser(jwt);
     if (userErr || !userData.user) return json({ error: 'Invalid session' }, 401);
     const callerId = userData.user.id;
+    const superAdmin = isSuperAdmin(userData.user.email);
 
-    const { email, club_id } = await req.json();
+    const { email, club_id, dry_run } = await req.json();
     if (!email || !club_id) return json({ error: 'email and club_id are required' }, 400);
 
-    // Authorise: the caller must be an active admin of this club.
-    const { data: adminRow } = await admin
-      .from('members')
-      .select('id')
-      .eq('club_id', club_id)
-      .eq('auth_user_id', callerId)
-      .eq('role', 'admin')
-      .eq('status', 'active')
-      .maybeSingle();
-    if (!adminRow) return json({ error: 'Only club admins can invite members' }, 403);
+    // Authorise: the caller must be an active admin of this club — or a
+    // platform super admin (operator) running the email test console.
+    if (!superAdmin) {
+      const { data: adminRow } = await admin
+        .from('members')
+        .select('id')
+        .eq('club_id', club_id)
+        .eq('auth_user_id', callerId)
+        .eq('role', 'admin')
+        .eq('status', 'active')
+        .maybeSingle();
+      if (!adminRow) return json({ error: 'Only club admins can invite members' }, 403);
+    }
 
     // Club context for the email template + routing.
     const { data: club } = await admin
@@ -69,6 +74,25 @@ Deno.serve(async (req) => {
     const currency = currencySymbol(club?.default_currency);
 
     const loopsReady = !!Deno.env.get('LOOPS_API_KEY') && !!Deno.env.get('LOOPS_TID_INVITE');
+
+    // ── Dry-run: report what WOULD happen, generate/send nothing. ──
+    if (dry_run) {
+      return json({
+        ok: true,
+        dry_run: true,
+        kind: 'invite',
+        recipient: email,
+        via: loopsReady ? 'loops' : 'supabase',
+        template_env: 'LOOPS_TID_INVITE',
+        template_id: templateIdFor('invite') || null,
+        template_configured: !!Deno.env.get('LOOPS_TID_INVITE'),
+        loops_api_key: !!Deno.env.get('LOOPS_API_KEY'),
+        site_url_set: !!siteUrl,
+        club_name: clubName,
+        currency,
+        settings,
+      });
+    }
 
     // ── Path A: Loops (preferred) ──────────────────────────────────
     if (loopsReady) {

@@ -16,6 +16,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { cors, json } from '../_shared/http.ts';
 import { routeEmail, currencySymbol, type NotificationSettings } from '../_shared/notify.ts';
+import { isSuperAdmin } from '../_shared/super_admin.ts';
 
 const DEFAULT_SETTINGS: NotificationSettings = {
   email: true, sms: false, reminders_days_before: 3, penalty_notices: true,
@@ -28,14 +29,27 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
 
-  // Shared-secret gate (the function runs with --no-verify-jwt).
-  const secret = Deno.env.get('CRON_SECRET');
-  if (secret && req.headers.get('x-cron-secret') !== secret) return json({ error: 'Forbidden' }, 403);
-
   try {
     const url = Deno.env.get('SUPABASE_URL')!;
     const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
     const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
+
+    // Parse body early (may be empty for the scheduled cron call).
+    const body = await req.json().catch(() => ({} as Record<string, unknown>));
+    const dryRun = body?.dry_run === true;
+
+    // Authorise: the scheduled job presents the shared secret; an operator
+    // running the test console presents a super-admin JWT instead.
+    const secret = Deno.env.get('CRON_SECRET');
+    let authorized = secret ? req.headers.get('x-cron-secret') === secret : true;
+    if (!authorized) {
+      const jwt = (req.headers.get('Authorization') ?? '').replace('Bearer ', '');
+      if (jwt) {
+        const { data: u } = await admin.auth.getUser(jwt);
+        if (isSuperAdmin(u?.user?.email)) authorized = true;
+      }
+    }
+    if (!authorized) return json({ error: 'Forbidden' }, 403);
 
     const today = new Date();
     today.setUTCHours(0, 0, 0, 0);
@@ -85,6 +99,9 @@ Deno.serve(async (req) => {
           ? Math.max(0, Math.round((+today - +new Date((r as any).due_date)) / DAY_MS))
           : 0;
 
+        // Dry-run: count what would be sent without calling Loops or logging.
+        if (dryRun) { sent++; continue; }
+
         const result = await routeEmail({
           kind, email: m.email, settings,
           data: {
@@ -111,7 +128,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    return json({ ok: true, scanned, sent, skipped, failed });
+    return json({ ok: true, dry_run: dryRun, scanned, sent, skipped, failed });
   } catch (e) {
     return json({ error: (e as Error).message }, 500);
   }

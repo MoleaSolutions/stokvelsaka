@@ -20,6 +20,7 @@ import Analytics from './pages/admin/Analytics';
 import Events from './pages/admin/Events';
 import Operations from './pages/admin/Operations';
 import Settings from './pages/admin/Settings';
+import EmailTest from './pages/admin/EmailTest';
 import Documents from './pages/Documents';
 import MemberHome from './pages/member/MemberHome';
 import MyContributions from './pages/member/MyContributions';
@@ -68,6 +69,9 @@ export default function App() {
         <Route path="penalties" element={<ProtectedRoute adminOnly><Penalties /></ProtectedRoute>} />
         <Route path="deductions" element={<ProtectedRoute adminOnly><Deductions /></ProtectedRoute>} />
         <Route path="settings" element={<ProtectedRoute adminOnly><Settings /></ProtectedRoute>} />
+
+        {/* Super-admin operator tools */}
+        <Route path="email-test" element={<ProtectedRoute superAdminOnly><EmailTest /></ProtectedRoute>} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

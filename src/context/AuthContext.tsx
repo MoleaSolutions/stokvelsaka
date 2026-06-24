@@ -5,6 +5,7 @@ import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabaseClient';
 import { getMyMemberships } from '../lib/clubs';
 import { setActiveCurrency } from '../lib/pricing';
+import { isSuperAdmin as checkSuperAdmin } from '../lib/superAdmin';
 import type { Membership, AccessRole } from '../lib/types';
 
 const ACTIVE_CLUB_KEY = 'stokvelsaka.activeClubId';
@@ -18,6 +19,7 @@ interface AuthState {
   role: AccessRole | null;
   isAdmin: boolean;          // effective: admin AND not previewing as member
   isClubAdmin: boolean;      // the member's actual access role for this club
+  isSuperAdmin: boolean;     // platform operator (allowlisted email) — sees operator tools
   viewAsMember: boolean;
   setViewAsMember: (v: boolean) => void;
   setActiveClub: (clubId: string) => void;
@@ -100,6 +102,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     role: activeMembership?.role ?? null,
     isAdmin: isClubAdmin && !viewAsMember,
     isClubAdmin,
+    isSuperAdmin: checkSuperAdmin(session?.user?.email),
     viewAsMember,
     setViewAsMember,
     setActiveClub,

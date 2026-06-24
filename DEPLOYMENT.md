@@ -102,6 +102,8 @@ Setup:
    supabase secrets set LOOPS_TID_PENALTY=... LOOPS_TID_MEETING=... LOOPS_TID_MEETING_REMINDER=...
    supabase secrets set SITE_URL=https://your-app.vercel.app
    supabase secrets set CRON_SECRET=$(openssl rand -hex 24)
+   # Optional — extend the super-admin allowlist (defaults to u12238245@tuks.co.za):
+   supabase secrets set SUPER_ADMIN_EMAILS="u12238245@tuks.co.za"
    ```
 3. Deploy the functions:
 
@@ -109,6 +111,7 @@ Setup:
    supabase functions deploy invite_member
    supabase functions deploy send_notification
    supabase functions deploy send_reminder --no-verify-jwt
+   supabase functions deploy email_test          # super-admin email test console
    ```
 4. Schedule the daily reminder sweep using the `cron.schedule(...)` snippet in migration
    `0012_notifications.sql` (requires the `pg_cron` + `pg_net` extensions), or a Supabase Scheduled
@@ -116,6 +119,16 @@ Setup:
 
 Until `LOOPS_API_KEY` + `LOOPS_TID_INVITE` are set, `invite_member` automatically falls back to
 Supabase's built-in invite email, so the app keeps working before Loops is configured.
+
+### Email test console (super admin)
+
+Signed in as an allowlisted super admin, an **Email test** entry appears in the sidebar
+(`/app/email-test`). It exercises every email feature with a **Dry-run** mode (resolves the
+template id, routing decision and merge variables without calling Loops) and a **Live** mode
+(real delivery). It also reports provider configuration and the recent `notification_log`.
+The allowlist lives in two mirrored places — the server secret `SUPER_ADMIN_EMAILS`
+(authoritative; defaults to `u12238245@tuks.co.za`) and the client constant
+`SUPER_ADMINS` in `src/lib/superAdmin.ts` (controls visibility only). Keep them in sync.
 
 ## 6. Still to wire (post-MVP)
 

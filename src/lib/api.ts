@@ -64,6 +64,71 @@ export async function notify(input: {
   if (error) throw error;
   return data as NotifyResult;
 }
+
+// ════════════════ Email test console (super admin only) ════════════════
+// These call the Edge Functions that enforce the super-admin allowlist
+// server-side. `unwrap` surfaces the function's own JSON error message,
+// which Supabase otherwise hides behind a generic FunctionsHttpError.
+
+export type EmailKind = 'invite' | 'reminder' | 'overdue' | 'penalty' | 'meeting' | 'meeting_reminder';
+
+async function unwrap<T = any>(fn: string, body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.functions.invoke(fn, { body });
+  if (error) {
+    const ctx = (error as any)?.context;
+    if (ctx && typeof ctx.json === 'function') {
+      const j = await ctx.json().catch(() => null);
+      if (j?.error) throw new Error(j.error);
+    }
+    throw new Error(error.message);
+  }
+  if ((data as any)?.error) throw new Error((data as any).error);
+  return data as T;
+}
+
+/** Loops / secret configuration health-check (booleans only — no values leak). */
+export async function getEmailConfig() {
+  return unwrap('email_test', { action: 'config' });
+}
+
+/** Recent notification_log rows (service-role read, across all clubs). */
+export async function listNotificationLog(limit = 25) {
+  const r = await unwrap<{ rows: any[] }>('email_test', { action: 'logs', limit });
+  return r.rows ?? [];
+}
+
+/** Test a single transactional email (dry-run by default). */
+export async function testEmail(input: {
+  kind: EmailKind;
+  email: string;
+  data?: Record<string, unknown>;
+  dry_run?: boolean;
+  club_id?: string | null;
+}) {
+  return unwrap('email_test', { action: 'send', dry_run: true, ...input });
+}
+
+/** Test the real invite flow (link generation + Loops) — dry-run by default. */
+export async function testInvite(input: { email: string; club_id: string; dry_run?: boolean }) {
+  return unwrap('invite_member', { dry_run: true, ...input });
+}
+
+/** Test the admin send_notification path against real club members. */
+export async function testNotification(input: {
+  club_id: string;
+  kind: Exclude<EmailKind, 'invite'>;
+  member_ids: string[];
+  data?: Record<string, unknown>;
+  dry_run?: boolean;
+}) {
+  return unwrap('send_notification', { dry_run: true, ...input });
+}
+
+/** Trigger the scheduled reminder sweep (dry-run by default). */
+export async function runReminderSweep(dry_run = true) {
+  return unwrap('send_reminder', { dry_run });
+}
+
 export async function updateMember(id: string, patch: Partial<Member>) {
   const { error } = await supabase.from('members').update(patch).eq('id', id);
   if (error) throw error;
