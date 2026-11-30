@@ -4,7 +4,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 import AppLayout from './components/AppLayout';
 
 import Landing from './pages/Landing';
-import Pricing from './pages/Pricing';
+import OpenSource from './pages/OpenSource';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
 import SetupWizard from './pages/SetupWizard';
@@ -46,7 +46,9 @@ export default function App() {
     <Routes>
       {/* Public */}
       <Route path="/" element={session ? <Navigate to="/app" replace /> : <Landing />} />
-      <Route path="/pricing" element={<Pricing />} />
+      <Route path="/open-source" element={<OpenSource />} />
+      {/* Old subscription pricing page was retired — keep old links working. */}
+      <Route path="/pricing" element={<Navigate to="/open-source" replace />} />
       <Route path="/login" element={session ? <Navigate to="/app" replace /> : <Login />} />
       <Route path="/signup" element={session ? <Navigate to="/app" replace /> : <Signup />} />
       <Route path="/setup" element={<SetupWizard />} />

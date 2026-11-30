@@ -13,7 +13,7 @@ re-run), so manual SQL-editor runs and the GitHub integration won't collide.
 supabase/migrations/0001_schema.sql          tables, indexes, updated_at triggers
 supabase/migrations/0002_functions.sql       RBAC helpers, create_club, contribution/penalty engines
 supabase/migrations/0003_rls.sql             row-level security (the RBAC)
-supabase/migrations/0004_views.sql           billing + status + financials views
+supabase/migrations/0004_views.sql           status + financials views (+ legacy, unused `club_billing`)
 supabase/migrations/0005_seed.sql            roles + default event types
 supabase/migrations/0006_storage.sql         POP bucket + policies + retention
 supabase/migrations/0007_enhancements.sql    goal increment modes; meeting time/duration/apologies;

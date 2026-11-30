@@ -2,7 +2,10 @@
   "name": "stokvelsaka",
   "version": "0.1.0",
   "private": true,
-  "description": "Stokvelsaka — SaaS that gives power to stokvels to manage their stokvels.",
+  "license": "MIT",
+  "homepage": "https://github.com/MoleaSolutions/stokvelsaka",
+  "repository": { "type": "git", "url": "https://github.com/MoleaSolutions/stokvelsaka.git" },
+  "description": "Stokvelsaka — free, open-source stokvel management platform for South African savings clubs.",
   "type": "module",
   "scripts": {
     "dev": "vite",

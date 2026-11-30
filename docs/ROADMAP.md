@@ -5,6 +5,16 @@ then summarised as a prioritised backlog. Reflects the build through migration `
 
 ---
 
+## 0. Open-source transition (current focus)
+
+- A generic MIT `LICENSE` has been added. Maintainers should confirm it (and the copyright holder name) is the licence they want.
+- Enable GitHub Issues/Discussions on the repo and add issue templates.
+- Retire the legacy `club_billing` view and `getClubBilling()` via a new migration once confirmed unused.
+- Write a friendlier, step-by-step self-hosting guide for non-developers.
+- Explore Cloudflare, reduced Supabase/Vercel dependence, offline-first and an Electron app. These are
+  future objectives only; see `docs/INFRASTRUCTURE_DIRECTION.md`.
+- Decide whether the community instance on this site continues to accept public sign-ups.
+
 ## 1. Known gaps (functionality not yet built)
 
 ### Payments (Ozow EFT)

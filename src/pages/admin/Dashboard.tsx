@@ -12,7 +12,6 @@ import { PageHeader, Spinner, EmptyState } from '../../components/ui';
 import {
   listMembers, listContributions, listDeductions, listPenalties, listGoals, applyPenalties, generateContributions,
 } from '../../lib/api';
-import { getClubBilling } from '../../lib/clubs';
 import { buildForecast, buildForecastPayload } from '../../lib/forecast';
 import { forecastInsights, isAIConfigured, type AIForecast } from '../../services/aiService';
 import { formatZAR } from '../../lib/format';
@@ -24,11 +23,11 @@ export default function Dashboard() {
   const club = activeMembership!.club;
 
   const { data, loading, reload } = useAsync(async () => {
-    const [members, contributions, deductions, penalties, goals, billing] = await Promise.all([
+    const [members, contributions, deductions, penalties, goals] = await Promise.all([
       listMembers(clubId), listContributions(clubId), listDeductions(clubId),
-      listPenalties(clubId), listGoals(clubId), getClubBilling(clubId),
+      listPenalties(clubId), listGoals(clubId),
     ]);
-    return { members, contributions, deductions, penalties, goals, billing };
+    return { members, contributions, deductions, penalties, goals };
   }, [clubId]);
 
   const [ai, setAi] = useState<AIForecast | null>(null);
@@ -39,7 +38,7 @@ export default function Dashboard() {
     return <div className="flex justify-center py-20"><Spinner className="w-8 h-8" /></div>;
   }
 
-  const { members, contributions, deductions, penalties, goals, billing } = data;
+  const { members, contributions, deductions, penalties, goals } = data;
   const f = buildForecast(contributions, deductions, penalties, goals);
   const activeMembers = members.filter((m) => m.status === 'active').length;
   const outstandingPenalties = penalties.filter((p) => p.status === 'outstanding').reduce((a, p) => a + Number(p.amount), 0);
@@ -49,7 +48,7 @@ export default function Dashboard() {
     setAiLoading(true);
     try {
       const payload = buildForecastPayload(
-        { name: club.name, currency: club.default_currency, tier: billing?.tier, active_members: activeMembers },
+        { name: club.name, currency: club.default_currency, active_members: activeMembers },
         f, contributions, deductions, penalties, goals
       );
       setAi(await forecastInsights(payload));
@@ -83,7 +82,7 @@ export default function Dashboard() {
     <>
       <PageHeader
         title={`Welcome, ${activeMembership!.first_name}`}
-        subtitle={`${club.name} · ${billing?.tier ?? 'free'} plan`}
+        subtitle={club.name}
         action={
           <div className="flex gap-2">
             <button className="btn btn-sm btn-secondary" onClick={doGenerate} disabled={busy === 'gen'}>
@@ -101,7 +100,7 @@ export default function Dashboard() {
         <Kpi icon={Wallet} label="Collected" value={formatZAR(f.totalCollected)} tone="brand" />
         <Kpi icon={AlertTriangle} label="Outstanding" value={formatZAR(f.outstanding + outstandingPenalties)} tone="amber" />
         <Kpi icon={Gauge} label="Collection rate" value={`${Math.round(f.collectionRate * 100)}%`} tone="emerald" />
-        <Kpi icon={Users} label="Active members" value={`${activeMembers}`} sub={billing ? `${formatZAR(billing.monthly_price)}/mo` : undefined} tone="gray" />
+        <Kpi icon={Users} label="Active members" value={`${activeMembers}`} tone="gray" />
       </div>
 
       <div className="grid lg:grid-cols-3 gap-6">

@@ -1,13 +1,45 @@
 # Stokvelsaka
 
-**SaaS that gives power to stokvels to manage themselves.** One platform hosts many clubs;
-each club manages its members, goals, contributions, penalties, deductions, events, meetings
-and documents, with role-based access, club analytics, and a light/dark interface that works
-on mobile and web.
+**Free, open-source stokvel management for South African savings clubs.**
+Repository: <https://github.com/MoleaSolutions/stokvelsaka>
 
-Built on Vite + React + Supabase, with a teal/emerald design system.
+> **Status:** early and actively developed. It works today (see *Current limitations*), but it is not
+> finished software. Please read the limitations before trusting it with real club money.
 
----
+## What it does
+
+Stokvelsaka lets a stokvel (savings club) keep its records in one place: members and beneficiaries,
+savings goals, contributions, penalties, deductions, events, meetings and documents. It has
+role-based access (admin and member), club analytics, proof-of-payment uploads and a light/dark
+interface that works on mobile and desktop. One installation can host many clubs.
+
+## Why it exists
+
+Stokvelsaka began with a group of friends who wanted to start a savings club to support one another
+financially through weddings and other important life ceremonies. Keeping honest records by hand is
+hard, and trust suffers when nobody can easily see who paid, who owes, and where the money went.
+We built Stokvelsaka to make that visible, and we are sharing it openly so any stokvel can use it
+and any developer can improve it.
+
+It was previously planned as a paid subscription product. It is now a free, community-owned
+open-source project, and the website and app no longer sell subscriptions.
+
+## Who it is for
+
+- **Stokvel members and treasurers** who want transparent, accountable records.
+- **Developers and community helpers** who want to deploy it for a stokvel, or improve it.
+
+## Access and deployment
+
+| Option | Status | Notes |
+|--------|--------|-------|
+| **Self-hosted** | Available | Free. Clone the repo, deploy your own instance, own your data. See `DEPLOYMENT.md`. |
+| **Managed hosting** | Future idea, **not available** | Nothing is implemented. If ever offered, pricing should reflect real hosting and operating costs. |
+| **Professional support** | By arrangement | Installation, maintenance, customisation. No standard packages or prices. |
+
+The software is free. You may still pay *other companies* for hosting, database/storage, email/SMS and
+(in future) payment processing. Those costs depend on the providers you choose.
+There is no Stokvelsaka subscription and no feature is locked behind a plan.
 
 ## Tech stack
 
@@ -21,6 +53,9 @@ Built on Vite + React + Supabase, with a teal/emerald design system.
 | AI       | DeepSeek / OpenAI (currently disabled in the UI — "Coming soon") |
 | Email    | Loops transactional email — invites, reminders & penalty notices (Edge Functions) |
 | Hosting  | Vercel (SPA rewrite in `vercel.json`) |
+
+The Supabase + Vercel setup is what works and is tested today. Alternatives are only *explored* in
+`docs/INFRASTRUCTURE_DIRECTION.md`; none are implemented.
 
 ## Quick start
 
@@ -60,6 +95,7 @@ supabase/migrations/
   0008_extensions.sql    payment-extension requests + RLS; penalty engine honours them
   0009_event_apologies.sql  event apologies + toggle RPC
   0010_apology_times.sql    apology timestamps for meetings & events
+  0011–0013                 club logo, notifications, meeting reminders
 ```
 
 There is also an optional Edge Function at `supabase/functions/invite_member/` (an
@@ -101,7 +137,7 @@ separate from the access role.
 | Events | Calendar + table views, types, beneficiary, lessons | calendar/table; **send apologies** |
 | Meetings | Agenda, attendance, apologies (timestamped), minutes, AI summary (Coming soon) | per-year attendance heatmap; send apologies |
 | Documents | Add/edit constitution + more (link or upload) | read & open |
-| Settings | Club profile, SA bank list, notifications (SMS = Coming soon), billing | — |
+| Settings | Club profile, SA bank list, notifications (SMS = Coming soon) | — |
 
 ## Theme
 
@@ -117,20 +153,14 @@ by email. When Loops is configured (`LOOPS_API_KEY` + template ids), invites are
 `invite_member` Edge Function through Loops; otherwise it falls back to Supabase's built-in email.
 Due/overdue reminders and penalty notices are sent through Loops too — see `DEPLOYMENT.md` § 5b.
 
-## Pricing
+## Billing code (legacy)
 
-Derived automatically from active member count (no extra table — see the `club_billing` view).
-Shown on the public **`/pricing`** page.
-
-| Members | Tier | Price (per club / month) |
-|---------|------|--------------------------|
-| ≤ 19    | Free | R0 |
-| 20–40   | Standard | R299 |
-| 41+     | Pro | R599 |
-
-Payment **processing** is not part of pricing. In-app payments are intended via **Ozow EFT**
-(not yet wired) or by uploading **proof of payment**; withdrawals happen outside the app and are
-recorded under Deductions.
+Earlier versions derived a subscription tier from active member count. That is **retired**: the UI no
+longer shows plans or prices and nothing in the app depends on a paid Stokvelsaka subscription.
+For safety, the `club_billing` database view (migration `0004`) and the unused `getClubBilling()`
+helper are intentionally left in place until all dependencies are confirmed gone. They can be
+removed later with a new migration. In-app payments (Ozow EFT) are **not** wired; members upload
+proof of payment, and withdrawals are recorded under Deductions.
 
 ## Analytics (Alpha)
 
@@ -145,13 +175,13 @@ presents them as selectable model families with KPIs. Marked **Alpha**.
 ```
 src/
   context/        AuthContext (session, role, active club, view-as-member), ThemeContext, ToastContext
-  lib/            supabaseClient, auth, clubs, api, types, forecast, analytics, pricing, format, constants
+  lib/            supabaseClient, auth, clubs, api, types, forecast, analytics, currency, project (links), format, constants
   services/       aiService (DeepSeek / OpenAI — currently gated off in the UI)
   hooks/          useAsync
   components/     AppLayout, ProtectedRoute, ui primitives, ThemeToggle, DataTable, Form,
                   MonthCalendar, AttendanceCalendar
   pages/
-    Landing, Pricing, Login, Signup, SetupWizard, ChooseClub, Documents
+    Landing, OpenSource, Login, Signup, SetupWizard, ChooseClub, Documents
     admin/        Dashboard, Members, Goals, Contributions, Penalties, Deductions,
                   Analytics, Events, Operations (Meetings), Settings
     member/       MemberHome, MyContributions, Profile
@@ -160,8 +190,37 @@ supabase/
   functions/      invite_member (optional Edge Function)
 ```
 
+## Contributing
+
+Contributions of every size are welcome: code, bug reports, wording, testing, translations, and
+feedback from real stokvels.
+
+- Read `CONTRIBUTING.md` for setup, branch and pull-request guidance.
+- Report bugs and request features: <https://github.com/MoleaSolutions/stokvelsaka/issues>
+- Install and deploy: `DEPLOYMENT.md`.
+
+## Current limitations
+
+- No online payment processing; payments are recorded manually with proof of payment.
+- SMS reminders and AI forecasting/summaries are disabled ("Coming soon").
+- Depends on Supabase and Vercel; no offline mode yet.
+- Self-hosting needs some technical skill; there is no one-click installer.
+- No automated test suite yet (see `TESTING.md` for the manual checklist).
+
+## Licence
+
+Released under the [MIT License](LICENSE). The maintainers may revisit the choice of licence.
+
+## Roadmap and future direction
+
+Goals to explore, **not features that exist today**: Cloudflare as a hosting/edge option, less
+dependence on Supabase and Vercel, offline-first use, an optional Electron desktop app, and lower
+running costs. Details and guardrails: `docs/INFRASTRUCTURE_DIRECTION.md`. Other gaps: `docs/ROADMAP.md`.
+
 ## More docs
 
+- `CONTRIBUTING.md` — how to take part.
+- `docs/INFRASTRUCTURE_DIRECTION.md` — future infrastructure ideas (not implemented).
 - `ARCHITECTURE.md` — data model, RBAC, and design decisions.
 - `docs/PRD.md` — product requirements (vision, users, scope, requirements, status).
 - `docs/ROADMAP.md` — known gaps, technical debt, and prioritised improvements.
