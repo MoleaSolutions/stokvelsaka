@@ -206,8 +206,10 @@ feedback from real stokvels.
 - Depends on Supabase and Vercel; no offline mode yet.
 - Self-hosting needs some technical skill; there is no one-click installer.
 - No automated test suite yet (see `TESTING.md` for the manual checklist).
-- **No open-source licence file has been added yet.** The maintainers must choose one before others can
-  legally reuse the code. See `docs/ROADMAP.md`.
+
+## Licence
+
+Released under the [MIT License](LICENSE). The maintainers may revisit the choice of licence.
 
 ## Roadmap and future direction
 

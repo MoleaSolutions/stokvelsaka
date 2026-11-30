@@ -7,7 +7,7 @@ then summarised as a prioritised backlog. Reflects the build through migration `
 
 ## 0. Open-source transition (current focus)
 
-- **Choose and add a licence** (`LICENSE`). Maintainers must decide; until then others cannot legally reuse the code.
+- A generic MIT `LICENSE` has been added. Maintainers should confirm it (and the copyright holder name) is the licence they want.
 - Enable GitHub Issues/Discussions on the repo and add issue templates.
 - Retire the legacy `club_billing` view and `getClubBilling()` via a new migration once confirmed unused.
 - Write a friendlier, step-by-step self-hosting guide for non-developers.
