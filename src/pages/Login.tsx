@@ -40,8 +40,11 @@ export default function Login() {
           <div className="text-center mb-8">
             <p className="text-xs text-gray-400 tracking-[0.2em] uppercase">Welcome back</p>
             <h1 className="text-3xl font-bold text-gray-900 dark:text-white mt-2">
-              Sign in to <span className="underline-draw text-brand-600">Stokvelsaka</span>
+              Sign in to <span className="underline-draw text-brand-600">your stokvel</span>
             </h1>
+            <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
+              This is the Stokvelsaka community site. Hosting your own copy? Your instance has its own sign-in.
+            </p>
           </div>
 
           <div className="card p-8">

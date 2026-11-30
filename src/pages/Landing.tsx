@@ -42,7 +42,7 @@ export default function Landing() {
               <Github className="w-4 h-4" /> View on GitHub
               <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
             </a>
-            <Link to="/signup" className="btn btn-lg btn-secondary w-full sm:w-auto">Register Yours</Link>
+            <Link to="/signup" className="btn btn-lg btn-secondary w-full sm:w-auto">Register your stokvel</Link>
           </div>
 
           <p className="mt-6 text-lg sm:text-xl text-gray-500 dark:text-gray-400 max-w-xl mx-auto">
