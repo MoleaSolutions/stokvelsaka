@@ -15,7 +15,7 @@ export default function PublicNav({ wide = false }: { wide?: boolean }) {
         <a href={GITHUB_URL} target="_blank" rel="noreferrer noopener" className="btn btn-md btn-ghost" aria-label="Stokvelsaka on GitHub">
           <Github className="w-4 h-4" /> <span className="hidden sm:inline">GitHub</span>
         </a>
-        <Link to="/login" className="btn btn-md btn-primary">Sign in</Link>
+        <Link to="/login" className="btn btn-md btn-primary">Member sign in</Link>
       </div>
     </nav>
   );

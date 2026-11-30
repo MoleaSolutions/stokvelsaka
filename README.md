@@ -211,6 +211,14 @@ feedback from real stokvels.
 
 Released under the [MIT License](LICENSE). The maintainers may revisit the choice of licence.
 
+## Disclaimer
+
+Stokvelsaka is provided "as is", without warranty of any kind. The authors and contributors accept
+no liability for any loss, error, dispute or damage arising from its use, including any financial
+loss or incorrect records. It is a record-keeping tool and does not hold, move or safeguard money.
+Stokvels remain responsible for their own funds, rules and legal obligations, and should keep
+backups of their records. See the [LICENSE](LICENSE) for the full legal terms.
+
 ## Roadmap and future direction
 
 Goals to explore, **not features that exist today**: Cloudflare as a hosting/edge option, less
