@@ -5,7 +5,7 @@ import PublicNav from '../components/PublicNav';
 import Footer from '../components/Footer';
 import { GITHUB_URL, GITHUB_NEW_ISSUE_URL, GITHUB_CONTRIBUTING_URL } from '../lib/project';
 
-const ROTATING = ['transparent', 'accountable', 'organised', 'community owned', 'sustainable'];
+const ROTATING = ['transparent', 'accountable', 'organised', 'data driven', 'community owned', 'sustainable'];
 
 /** Cycles through words with a redrawn underline on each change. */
 function RotatingText({ words }: { words: string[] }) {
