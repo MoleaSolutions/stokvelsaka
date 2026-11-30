@@ -13,6 +13,7 @@ export type ContributionStatus = 'pending' | 'partial' | 'paid' | 'late' | 'waiv
 export type PaymentMethod = 'eft' | 'ozow' | 'pop' | 'cash' | 'other';
 export type PenaltyStatus = 'outstanding' | 'paid' | 'waived';
 export type EventStatus = 'planned' | 'unplanned' | 'completed' | 'cancelled';
+/** @deprecated Legacy SaaS billing tiers. Kept only for the `club_billing` DB view; not used by the UI. */
 export type BillingTier = 'free' | 'standard' | 'pro';
 
 export interface Club {

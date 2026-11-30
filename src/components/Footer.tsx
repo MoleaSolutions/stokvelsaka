@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import { Link } from 'react-router-dom';
 import { Globe } from 'lucide-react';
+import { GITHUB_URL, GITHUB_ISSUES_URL } from '../lib/project';
 import { FacebookIcon, InstagramIcon, LinkedInIcon, XIcon } from './icons/social-icons';
 
 type IconType = ComponentType<{ className?: string }>;
@@ -41,10 +42,11 @@ export default function Footer() {
           ))}
         </div>
 
-        {/* Keep the pricing link in the footer 
-        <div className="flex items-center gap-2 text-xs">
-          <Link to="/pricing" className="text-slate-500 hover:text-brand-600 dark:text-slate-400">Pricing</Link>
-        </div>*/}
+        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs">
+          <a href={GITHUB_URL} target="_blank" rel="noreferrer noopener" className="text-slate-500 hover:text-brand-600 dark:text-slate-400">Source code on GitHub</a>
+          <Link to="/open-source" className="text-slate-500 hover:text-brand-600 dark:text-slate-400">Open source &amp; deployment</Link>
+          <a href={GITHUB_ISSUES_URL} target="_blank" rel="noreferrer noopener" className="text-slate-500 hover:text-brand-600 dark:text-slate-400">Report an issue</a>
+        </div>
 
         <p className="font-mono text-xs text-slate-500 dark:text-slate-400">
           © {year} Product of Arezame.

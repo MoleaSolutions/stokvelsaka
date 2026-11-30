@@ -135,7 +135,7 @@ export function buildForecast(
 
 // ── Build the compact JSON payload shared with the AI ──────────
 export interface ForecastPayload {
-  club: { name: string; currency: string; tier?: string; active_members?: number };
+  club: { name: string; currency: string; active_members?: number };
   collection_rate: number;
   totals: { expected: number; collected: number; outstanding: number; current_balance: number; projected_balance_6mo: number };
   monthly: Array<{ period: string; expected: number; collected: number; withdrawals: number; penalties_paid: number }>;
@@ -144,7 +144,7 @@ export interface ForecastPayload {
 }
 
 export function buildForecastPayload(
-  meta: { name: string; currency: string; tier?: string; active_members?: number },
+  meta: { name: string; currency: string; active_members?: number },
   f: ForecastResult,
   contributions: Contribution[],
   deductions: Deduction[],

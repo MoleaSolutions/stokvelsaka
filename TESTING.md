@@ -28,14 +28,14 @@ as you go. Most items run in the deployed app; a few need the Supabase dashboard
 
 - [ ] `npm install` then `npm run dev` starts with no console errors.
 - [ ] `npm run build` completes (this is what Vercel runs).
-- [ ] Landing `/` loads; `/pricing` loads; no pricing block on the landing page itself.
+- [ ] Landing `/` loads with Our Story, GitHub link and calls to action; `/open-source` loads; `/pricing` redirects to `/open-source`.
 
 ## 2. Public pages & theme
 
 - [ ] Landing hero shows "Run your stokvel like it runs itself" and the **rotating tagline**
       ("Keep it organised / accountable / …") cycles with a redrawn underline.
-- [ ] Landing nav shows **Pricing** and **Sign in** only (no "Get started"); hero CTA reads **Register Yours**.
-- [ ] `/pricing` shows Free / R299 / R599 tiers with feature lists and a Register CTA; "Back to home" works.
+- [ ] Landing nav shows **GitHub** and **Sign in** (plus **Open source** on wide screens); hero CTAs are **View on GitHub** and **Deploy your own**.
+- [ ] `/open-source` shows Self-hosted (available), Managed hosting (future, not available), Professional support; no R299/R599 or plan tiers anywhere.
 - [ ] **Theme:** default is **Light**. The icon toggle on public pages flips light/dark.
 - [ ] In the app, the sidebar **Light / Dark / System** control switches the whole UI and persists across refresh.
 
@@ -152,12 +152,12 @@ as you go. Most items run in the deployed app; a few need the Supabase dashboard
   - [ ] **Baseline** — naive vs model with model lift.
 - [ ] With <2 months of data, the page shows a friendly "not enough data" empty state (no crash).
 
-## 16. Settings, pricing & billing
+## 16. Settings & about
 
 - [ ] Edit club profile (vision/mission/constitution); Save persists after refresh.
 - [ ] **Bank** field is an editable dropdown covering major SA banks (type-ahead works).
 - [ ] **SMS reminders** toggle is **disabled with a "Coming soon"** tag; Email/Penalty toggles work.
-- [ ] **Auto-tier:** ≤19 active members → Free; 20–40 → Standard (R299); 41+ → Pro (R599) — reflected in Settings & Dashboard KPI.
+- [ ] Settings shows an "About this software" card (no plan or price); Dashboard shows no plan label or monthly price.
 
 ## 17. Dashboard
 
@@ -167,7 +167,7 @@ as you go. Most items run in the deployed app; a few need the Supabase dashboard
 
 ## 18. Regression / edge cases
 
-- [ ] Hard-refresh on a deep link (`/app/contributions`, `/app/analytics`, `/pricing`) loads correctly (SPA rewrite).
+- [ ] Hard-refresh on a deep link (`/app/contributions`, `/app/analytics`, `/open-source`) loads correctly (SPA rewrite).
 - [ ] Mobile width: sidebar collapses to a hamburger; calendars and tables scroll; forms are usable.
 - [ ] Dark mode looks correct on every page (no unreadable text, charts legible).
 - [ ] No unintended secrets in the bundle (the anon key is expected; the AI key must not ship once AI is re-enabled server-side).
@@ -177,7 +177,7 @@ as you go. Most items run in the deployed app; a few need the Supabase dashboard
 ## Quick SQL spot-checks (Supabase SQL editor)
 
 ```sql
--- billing tier computed from active members
+-- legacy view, unused by the UI (should still exist until dropped by a future migration)
 select * from public.club_billing;
 
 -- per-contribution computed status (overdue/paid/partial)

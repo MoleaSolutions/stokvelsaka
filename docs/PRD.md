@@ -47,7 +47,7 @@ Multi-tenant clubs; auth + onboarding; RBAC; members & beneficiaries; goals with
 penalty rules; contribution ledger with proof of payment; penalties (auto + manual, waivable
 with reason); deductions (capped to balance); payment-extension requests; events (calendar +
 list, apologies); meetings (attendance, apologies, minutes, attendance heatmap); club documents;
-settings & auto-tiered billing; analytics; light/dark theme; pricing page.
+settings; analytics; light/dark theme; open-source landing and access/deployment page.
 
 ### Out of scope / deferred
 Live payment processing (Ozow), automated email/SMS reminders, AI features (temporarily
@@ -133,9 +133,10 @@ Each requirement notes status: ✅ built · 🟡 partial · ⛔ not yet.
 - ✅ Nine model families with KPIs computed from the club's ledger (see README §Analytics).
 - 🟡 Club-wide only (no per-member scoping yet); marked **Alpha** in UI and sidebar.
 
-### 5.12 Settings & billing
+### 5.12 Settings
 - ✅ Club profile; SA bank combobox; notification toggles.
-- ✅ Auto-tiered pricing from active member count; public pricing page.
+- ✅ Subscription pricing retired: Stokvelsaka is free and open-source. The legacy `club_billing` view remains in the database but is unused by the UI.
+- ✅ Public `/open-source` page explains self-hosting (available), managed hosting (future, not available) and professional support (by arrangement). `/pricing` redirects there.
 - 🟡 SMS reminders shown as **Coming soon** (toggle disabled).
 
 ### 5.13 Cross-cutting

@@ -40,7 +40,7 @@ auth.users ──< members >── clubs            (members = the join: user �
 | `club_operations` | Meetings: time/duration, location, agenda, attendance, `apologies` + `apology_times` (jsonb), minutes, AI summary. |
 | `club_documents` | Constitution + additional club documents (link or file in the `club-docs` bucket); members read, admins write. |
 
-Pricing needs **no table** — it's the `club_billing` view computed from active member count.
+Subscription billing is **retired** (the project is free and open-source). The legacy `club_billing` view is kept for now but unused by the UI.
 
 ## How goals drive everything
 
@@ -61,7 +61,7 @@ Advance payments fall out naturally: paying a row whose `due_date` is in the fut
 
 ## Views (all `security_invoker = on`, so RLS still applies)
 
-- `club_billing` — active members → tier (`free`/`standard`/`pro`) and monthly price.
+- `club_billing` — **legacy**, unused by the UI: active members → old tier and price. Safe to drop in a future migration once confirmed unneeded.
 - `v_contribution_status` — adds `balance`, `computed_status`, `is_overdue`, `days_overdue`.
 - `v_club_financials` — expected vs collected vs outstanding, plus penalties and deductions.
 

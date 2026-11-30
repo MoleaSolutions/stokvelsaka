@@ -100,6 +100,7 @@ export async function markSetupCompleted(clubId: string): Promise<void> {
   if (error) throw error;
 }
 
+/** @deprecated Legacy: reads the `club_billing` view. Unused by the UI; retained until dependencies are fully retired. */
 export async function getClubBilling(clubId: string): Promise<ClubBilling | null> {
   const { data, error } = await supabase
     .from('club_billing')

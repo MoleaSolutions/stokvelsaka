@@ -4,7 +4,7 @@ import {
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabaseClient';
 import { getMyMemberships } from '../lib/clubs';
-import { setActiveCurrency } from '../lib/pricing';
+import { setActiveCurrency } from '../lib/currency';
 import { isSuperAdmin as checkSuperAdmin } from '../lib/superAdmin';
 import type { Membership, AccessRole } from '../lib/types';
 

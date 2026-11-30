@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react';
-import { Save, Building2, Landmark, Bell, CreditCard, ImageUp, Trash2 } from 'lucide-react';
+import { Save, Building2, Landmark, Bell, Github, ImageUp, Trash2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { useAsync } from '../../hooks/useAsync';
 import { PageHeader, Spinner } from '../../components/ui';
-import { updateClub, getClubBilling, uploadClubLogo, removeClubLogo } from '../../lib/clubs';
-import { PRICING_TIERS, formatRand, CURRENCIES } from '../../lib/pricing';
+import { updateClub, uploadClubLogo, removeClubLogo } from '../../lib/clubs';
+import { CURRENCIES } from '../../lib/currency';
 import { ComboBox } from '../../components/Form';
 import { SA_BANKS } from '../../lib/constants';
 
@@ -13,7 +13,6 @@ export default function Settings() {
   const { activeMembership, refreshMemberships } = useAuth();
   const toast = useToast();
   const club = activeMembership!.club;
-  const { data: billing } = useAsync(() => getClubBilling(club.id), [club.id]);
 
   const [f, setF] = useState({
     name: club.name, vision: club.vision ?? '', mission: club.mission ?? '', constitution: club.constitution ?? '',
@@ -64,7 +63,7 @@ export default function Settings() {
 
   return (
     <>
-      <PageHeader title="Settings" subtitle="Club profile, banking, notifications and plan"
+      <PageHeader title="Settings" subtitle="Club profile, banking and notifications"
         action={<button className="btn btn-md btn-primary" onClick={save} disabled={saving}>{saving ? <Spinner className="w-4 h-4" /> : <Save className="w-4 h-4" />} Save</button>} />
 
       <div className="grid lg:grid-cols-2 gap-6">
@@ -101,7 +100,7 @@ export default function Settings() {
               <select className="input" value={f.default_currency} onChange={(e) => set('default_currency', e.target.value)}>
                 {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.code} — {c.name}</option>)}
               </select>
-              <p className="text-2xs text-gray-400 mt-1">Used to display all club amounts. SaaS billing is always in ZAR.</p>
+              <p className="text-2xs text-gray-400 mt-1">Used to display all club amounts. </p>
             </div>
             <div><label className="label">Vision</label><textarea className="input min-h-[60px]" value={f.vision} onChange={(e) => set('vision', e.target.value)} /></div>
             <div><label className="label">Mission</label><textarea className="input min-h-[60px]" value={f.mission} onChange={(e) => set('mission', e.target.value)} /></div>
@@ -137,22 +136,17 @@ export default function Settings() {
         </div>
       </div>
 
-      {/* Billing */}
+      {/* Open-source info (replaces the old plan & billing card) */}
       <section className="card p-5 mt-6">
-        <h2 className="font-bold flex items-center gap-2 mb-4"><CreditCard className="w-4 h-4 text-brand-600" /> Plan & billing</h2>
-        <p className="text-sm text-gray-500 mb-4">
-          You're on the <strong className="text-gray-900 dark:text-gray-100 capitalize">{billing?.tier ?? 'free'}</strong> plan
-          {billing ? ` — ${formatRand(billing.monthly_price)}/month for ${billing.active_members} active members.` : '.'}
-          {' '}Pricing scales automatically with membership.
+        <h2 className="font-bold flex items-center gap-2 mb-3"><Github className="w-4 h-4 text-brand-600" /> About this software</h2>
+        <p className="text-sm text-gray-500 dark:text-gray-400">
+          Stokvelsaka is free, open-source software. There is no Stokvelsaka subscription and nothing to
+          upgrade. Your club has access to every feature. If you host it yourself, any hosting, storage
+          or messaging costs are paid to those providers, not to Stokvelsaka.
         </p>
-        <div className="grid sm:grid-cols-3 gap-3">
-          {PRICING_TIERS.map((t) => (
-            <div key={t.id} className={`rounded-xl border p-4 ${billing?.tier === t.id ? 'border-brand-500 ring-1 ring-brand-500 bg-brand-50/40 dark:bg-brand-900/20' : 'border-gray-100 dark:border-gray-700'}`}>
-              <p className="text-xs uppercase tracking-wider text-gray-400">{t.label}</p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-gray-100">{t.price === 0 ? 'Free' : `${formatRand(t.price)}`}<span className="text-xs font-normal text-gray-400">{t.price ? '/mo' : ''}</span></p>
-              <p className="text-xs text-gray-500 mt-1">{t.blurb}</p>
-            </div>
-          ))}
+        <div className="mt-4 flex flex-wrap gap-2">
+          <a href="https://github.com/MoleaSolutions/stokvelsaka" target="_blank" rel="noreferrer noopener" className="btn btn-md btn-secondary">View the code</a>
+          <a href="https://github.com/MoleaSolutions/stokvelsaka/issues" target="_blank" rel="noreferrer noopener" className="btn btn-md btn-ghost">Report an issue or request a feature</a>
         </div>
       </section>
     </>

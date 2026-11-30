@@ -4,7 +4,7 @@ import { createClub, markSetupCompleted } from '../lib/clubs';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { Logo, Spinner } from '../components/ui';
-import { CURRENCIES } from '../lib/pricing';
+import { CURRENCIES } from '../lib/currency';
 import { signOut as doSignOut } from '../lib/auth';
 import { Target, Building2, Sparkles, ArrowRight, ArrowLeft } from 'lucide-react';
 
